@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: cfie-api-free
+    runtime: python
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: python -m pip install -r requirements-production.txt
+    startCommand: python -m backend.serve
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.18"
+      - key: CFI_PUBLIC
+        value: "1"
+      - key: CFI_ALLOW_CAPTURES
+        value: "0"
+      - key: CFI_ALLOW_SNAPSHOTS
+        value: "1"
+      - key: CFI_CACHE_DIR
+        value: /tmp/cfie-cache
+      - key: CFI_CACHE_TTL
+        value: "10800"
+      - key: CFI_FACTS_CACHE_MIB
+        value: "64"
+      - key: CFI_MEMORY_CACHE_ENTRIES
+        value: "24"
+      - key: CFI_MAX_PEERS
+        value: "5"
+      - key: CFI_PEER_WORKERS
+        value: "1"
+      - key: CFI_SEC_CONCURRENCY
+        value: "1"
+      - key: CFI_PUBLIC_RATE
+        value: "90"
+      - key: CFI_PUBLIC_BURST
+        value: "24"
+      - key: CFI_PUBLIC_CONCURRENCY
+        value: "5"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: CFI_CORS_ORIGINS
+        sync: false

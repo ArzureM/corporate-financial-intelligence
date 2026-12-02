@@ -23,6 +23,8 @@ export type Quality = {
 
 export const companyPath = (ticker: string, resource: string) => '/api/company/' + encodeURIComponent(ticker) + (resource ? '/' + resource : '')
 export const reportPath = (ticker: string, kind: string, years = 10) => companyPath(ticker, 'reports/' + kind + '.csv?years=' + years)
+const apiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '')
+export const apiUrl = (path: string) => apiBase + path
 
 type Result<T> = { data?: T; error?: string; loading: boolean }
 export function useApi<T>(url: string | null): Result<T> {
@@ -31,20 +33,28 @@ export function useApi<T>(url: string | null): Result<T> {
   useEffect(() => {
     if (url === null) return
     const controller = new AbortController()
-    const timeout = window.setTimeout(() => controller.abort('timeout'), 35000)
+    const timeout = window.setTimeout(() => controller.abort('timeout'), apiBase ? 80000 : 35000)
     async function load() {
       try {
-        const response = await fetch(url!, { signal: controller.signal })
+        const response = await fetch(apiUrl(url!), { signal: controller.signal })
         if (!response.ok) {
+          if (response.status === 429 && apiBase) throw new Error('The API request limit was reached. Try again shortly.')
+          if (response.status >= 500 && apiBase && !response.headers.get('content-type')?.includes('application/json')) {
+            throw new Error('The financial service may be starting or temporarily unavailable. Try again shortly.')
+          }
           const payload = await response.json().catch(() => ({}))
           throw new Error(typeof payload.detail === 'string' ? payload.detail : 'Request failed (' + response.status + ').')
         }
         const data = await response.json() as T
         if (!controller.signal.aborted) setResult({ url: url!, data, loading: false })
       } catch (error) {
-        if (controller.signal.reason === 'timeout') setResult({ url: url!, error: 'The request timed out.', loading: false })
+        if (controller.signal.reason === 'timeout') setResult({
+          url: url!, error: apiBase ? 'The financial service is taking longer than expected. Try again shortly.' : 'The request timed out.', loading: false,
+        })
         else if (!controller.signal.aborted) setResult({
-          url: url!, loading: false, error: error instanceof Error ? error.message : 'Unable to load data.',
+          url: url!, loading: false, error: (error instanceof TypeError || error instanceof SyntaxError) && apiBase
+            ? 'Unable to load data from the financial service. Check your connection and try again.'
+            : error instanceof Error ? error.message : 'Unable to load data.',
         })
       } finally {
         window.clearTimeout(timeout)

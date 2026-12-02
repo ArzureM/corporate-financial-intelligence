@@ -21,6 +21,9 @@ Thumbs.db
 .DS_Store
 
 !/.env.example
+!/frontend/.env.example
+/.vercel/
+/frontend/.vercel/
 research/captured_reconciliation.csv
 test-results/
 playwright-report/

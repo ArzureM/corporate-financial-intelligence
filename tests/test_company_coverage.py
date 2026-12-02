@@ -18,6 +18,29 @@ def entry(ticker, title, cik):
     return {"ticker": ticker, "title": title, "cik_str": cik}
 
 
+def test_five_bundled_issuers_survive_sec_outage_and_empty_cache(monkeypatch, tmp_path):
+    monkeypatch.setenv("CFI_PUBLIC", "1")
+    monkeypatch.setenv("CFI_ALLOW_SNAPSHOTS", "1")
+    monkeypatch.setenv("CFI_ALLOW_CAPTURES", "0")
+    monkeypatch.setenv("CFI_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("SEC_USER_AGENT", "Fixture team public@example.invalid")
+    monkeypatch.setattr(data, "_cache", {})
+
+    def unavailable(*_):
+        raise requests.ConnectionError("fixture outage")
+
+    monkeypatch.setattr(SECClient, "get_company_facts", unavailable)
+    monkeypatch.setattr(SECClient, "get_company_directory", unavailable)
+    client = TestClient(workstation.app)
+    for ticker in ("AAPL", "MSFT", "GOOGL", "AMZN", "META"):
+        response = client.get(f"/api/company/{ticker}/overview")
+        assert response.status_code == 200
+        assert response.json()["Source Mode"] == "snapshot"
+        assert response.json()["Revenue"] > 0
+    assert client.get("/api/company/AMD/overview").status_code == 503
+    assert not (tmp_path / "facts").exists()
+
+
 def facts(cik, profile="general", years=5, currency="USD"):
     tags = {}
 

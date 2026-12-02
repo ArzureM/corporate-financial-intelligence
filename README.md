@@ -54,11 +54,15 @@ npm.cmd --prefix frontend run test:browser
 
 The browser suite requires both local servers and Chrome. With NVDA already in the application’s disk cache, set `CFI_BROWSER_DYNAMIC_DATA=1` to exercise the dynamic watchlist and peer flows. The default browser suite expects NVDA to be searchable but unavailable offline. Set `CFI_BROWSER_CHANNEL=msedge` for Edge. To reproduce the archived extraction comparison, run `python -m src.sec_audit reconcile` in the virtual environment. The command uses the retained Apple and benchmark baseline CSVs.
 
+## Deployment preparation
+
+The repository includes a Vercel configuration for the React app and separate Render Blueprints for Free and paid hosting. The free option uses disposable caches and keeps the five bundled snapshots available during SEC outages. Vercel uses `VITE_API_BASE_URL` for the public API origin. Render keeps the SEC identity server-side and enables an exact CORS allowlist and bounded public request processing. [Deployment setup, verification, and costs](DEPLOYMENT.md)
+
 ## Data sources and limitations
 
 - [SEC Company Facts API](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) and linked company filings in the [filing reference](research/filing_reference.csv). The compact [Apple archive](research/apple_annual_facts.csv) supplies additional offline coverage.
 - Snapshot coverage varies by metric and fiscal period. Comparative columns can reflect revisions, so snapshot backtests are retrospective. Terminal holdouts can contain only one period.
-- The application is intended for local research. The read-only API has no user authentication. Keep it loopback-bound unless deployment security is designed and reviewed.
+- Local development binds to loopback. The public-mode API is read-only and unauthenticated. See the deployment guide for the limits of public-mode CORS and throttling.
 - Raw SEC captures, runtime caches, private environment files, generated reports, and development screenshots are local artifacts. The checked-in ticker directory is a reference snapshot from the official SEC mapping. The included screenshots show representative application views from a prior captured-data run.
 
 The December 2026 release audit independently checked a single annual filing for each of **11 issuers**, including ExxonMobil’s verified predecessor. Of 90 applicable metric slots, the engine extracted 86 comparable values. Seventy-seven matched direct filing lines and nine matched reconstructed filing values. Four were missing, and all 86 extracted values agreed with the references for this sample. Nine more slots were inapplicable. This audit is separate from the earlier 277 comparisons. Statement field coverage measures whether values are present, including derived fields. It does not measure independent financial accuracy. [Release comparison matrix](research/release-reconciliation.csv) · [Comparison methodology](research/methodology.md#december-2026-release-reconciliation)

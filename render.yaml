@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: cfie-api
+    runtime: python
+    plan: standard
+    autoDeployTrigger: "off"
+    buildCommand: python -m pip install -r requirements-production.txt
+    startCommand: python -m backend.serve
+    healthCheckPath: /api/health
+    disk:
+      name: cfie-cache
+      mountPath: /var/data/cfie
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.18"
+      - key: CFI_PUBLIC
+        value: "1"
+      - key: CFI_ALLOW_CAPTURES
+        value: "0"
+      - key: CFI_CACHE_DIR
+        value: /var/data/cfie/cache
+      - key: CFI_CORS_ORIGINS
+        sync: false
+      - key: SEC_USER_AGENT
+        sync: false

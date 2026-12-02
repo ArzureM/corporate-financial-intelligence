@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from backend.company_directory import DEFAULTS, directory, seconds
 from backend.data import ROOT, get_company, normalize, resolve
+from backend.public_api import PublicAdmission, cors_origins
 from src.sec_client import SECClient
 from src.benchmark_engine import BenchmarkEngine
 from src.financial_processor import FinancialProcessor
@@ -20,11 +21,16 @@ from src.ratio_engine import RatioEngine
 from src.scenario_engine import ScenarioEngine
 from src.validation_engine import ValidationEngine
 
-app = FastAPI(title="Corporate Financial Intelligence API", version="2.0.0")
+PUBLIC = os.getenv("CFI_PUBLIC", "0") == "1"
+app = FastAPI(title="Corporate Financial Intelligence API", version="2.0.0",
+              docs_url=None if PUBLIC else "/docs", redoc_url=None if PUBLIC else "/redoc",
+              openapi_url=None if PUBLIC else "/openapi.json")
+if PUBLIC:
+    app.middleware("http")(PublicAdmission())
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CFI_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(","),
-    allow_methods=["GET"], allow_headers=["*"],
+    allow_origins=cors_origins(PUBLIC),
+    allow_methods=["GET"], allow_headers=[],
 )
 DATE = "Fiscal Period End"
 STATEMENTS = {
@@ -121,7 +127,9 @@ def statements_frame(frame, section, years):
 
 @app.get("/")
 @app.get("/api/health")
-def health():
+async def health():
+    if PUBLIC:
+        return {"status": "operational"}
     try:
         SECClient.user_agent()
         configured = True
@@ -233,7 +241,8 @@ def benchmark(tickers: Annotated[str | None, Query(max_length=336)] = None, year
             Source=frame.attrs.get("source"), **{"Source Mode": frame.attrs.get("source_mode"),
             "Fetched At": frame.attrs.get("fetched_at"), "Industry Profile": frame.attrs.get("industry_profile", "general")}))
 
-    with ThreadPoolExecutor(max_workers=min(4, len(selected))) as executor:
+    peer_workers = seconds("CFI_PEER_WORKERS", 4, maximum=4)
+    with ThreadPoolExecutor(max_workers=min(peer_workers, len(selected))) as executor:
         return [row for series in executor.map(load, selected.values()) for row in series]
 
 

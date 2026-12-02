@@ -7,7 +7,10 @@ const browser = await chromium.launch({
   headless: true,
 })
 try {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 }, acceptDownloads: true,
+    ignoreHTTPSErrors: process.env.CFI_BROWSER_LOCAL_TLS === '1',
+  })
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -219,7 +222,10 @@ try {
     await page.getByLabel('NVDA', { exact: true }).waitFor({ state: 'detached' })
     await page.getByText(/^NVDA · /).waitFor({ state: 'hidden' })
   } else {
-    await page.getByRole('alert').getByText(/No local financial data for this issuer/).waitFor()
+    const unavailable = process.env.CFI_BROWSER_PUBLIC === '1'
+      ? 'Financial data temporarily unavailable. Try again shortly.'
+      : /No local financial data for this issuer/
+    await page.getByRole('alert').getByText(unavailable).waitFor()
   }
   console.log('Dynamic directory search, keyboard selection and ' +
     (process.env.CFI_BROWSER_DYNAMIC_DATA === '1' ? 'cached issuer watchlist and peer selection' : 'offline unavailable-data state') + ' passed.')

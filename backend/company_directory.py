@@ -21,6 +21,7 @@ DEMO_NAMES = {
 DEFAULTS = tuple(DEMO_NAMES)
 TICKER = re.compile(r"[A-Z0-9][A-Z0-9.-]{0,19}", re.ASCII)
 logger = logging.getLogger(__name__)
+_facts_cache_lock = Lock()
 
 
 def seconds(name, default, maximum=None):
@@ -52,6 +53,28 @@ def write_json(path, data):
     finally:
         if stage is not None:
             stage.unlink(missing_ok=True)
+
+
+def write_facts_cache(cik, data):
+    path = cache_dir() / "facts" / f"{cik}.json"
+    if os.getenv("CFI_PUBLIC") != "1":
+        write_json(path, data)
+        return
+
+    limit = seconds("CFI_FACTS_CACHE_MIB", 256, maximum=4096) * 1024**2
+    with _facts_cache_lock:
+        write_json(path, data)
+        try:
+            files = [(entry, entry.stat()) for entry in path.parent.glob("*.json")
+                     if re.fullmatch(r"[0-9]{10}\.json", entry.name)]
+            total = sum(stat.st_size for _, stat in files)
+            for entry, stat in sorted(files, key=lambda pair: pair[1].st_mtime):
+                if total <= limit:
+                    break
+                entry.unlink(missing_ok=True)
+                total -= stat.st_size
+        except OSError:
+            logger.warning("CFIE facts cache cleanup failed.")
 
 
 @dataclass(frozen=True)

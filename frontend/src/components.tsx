@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Cell, Row } from './api'
+import { apiUrl, type Cell, type Row } from './api'
 
 export const number = (value: Cell, digits = 2) => typeof value === 'number' ? value.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits }) : 'N/A'
 export const money = (value: Cell) => typeof value === 'number' ? (value < 0 ? '−' : '') + '$' + number(Math.abs(value) / 1e9) + 'B' : 'N/A'
@@ -23,7 +23,7 @@ export function Status({ loading, error, empty, loadingText = "Loading financial
 }
 
 export function DownloadLink({ href, children = 'CSV' }: { href: string; children?: ReactNode }) {
-  return <a className="button" href={href}>{children}</a>
+  return <a className="button" href={apiUrl(href)}>{children}</a>
 }
 
 export function DataTable({ columns, rows }: { columns: { key: string; label?: string; render?: (value: Cell, row: Row) => ReactNode }[]; rows: Row[] }) {

@@ -10,14 +10,14 @@ import pandas as pd
 import requests
 from fastapi import HTTPException
 
-from backend.company_directory import DEMO_NAMES, ROOT, TICKER, cache_dir, directory, read_json, seconds, write_json
+from backend.company_directory import DEMO_NAMES, ROOT, TICKER, cache_dir, directory, read_json, seconds, write_facts_cache
 from src.benchmark_engine import BenchmarkEngine
 from src.financial_processor import UnsupportedFinancials
 from src.sec_client import SECClient
 
 COMPANIES = DEMO_NAMES  # Names for the curated offline snapshots.
 _locks = [Lock() for _ in range(64)]
-_fetch_slots = BoundedSemaphore(4)
+_fetch_slots = BoundedSemaphore(seconds("CFI_SEC_CONCURRENCY", 4, maximum=4))
 _cache_lock = Lock()
 _cache = {}
 logger = logging.getLogger(__name__)
@@ -111,7 +111,7 @@ def remember(cik, entry):
     with _cache_lock:
         _cache.pop(cik, None)
         _cache[cik] = entry
-        if len(_cache) > 128:
+        if len(_cache) > seconds("CFI_MEMORY_CACHE_ENTRIES", 128, maximum=128):
             _cache.pop(next(iter(_cache)))
 
 
@@ -194,8 +194,9 @@ def get_company(ticker):
         frame, age = read_cached_facts(company, ttl, allow_stale=not identity)
         expiry = ttl
         live_at = None
-        error = (503, "Financial data temporarily unavailable. Check SEC access and retry.") if identity else (
-            503, "No local financial data for this issuer. Set SEC_USER_AGENT to retrieve SEC filings.")
+        error = (503, "Financial data temporarily unavailable. Try again shortly.") if (
+            identity or os.getenv("CFI_PUBLIC") == "1"
+        ) else (503, "No local financial data for this issuer. Set SEC_USER_AGENT to retrieve SEC filings.")
         if frame is not None:
             expiry = 60 if frame.attrs["source_mode"] == "stale" else max(1, ttl - age)
         if frame is None and identity:
@@ -213,7 +214,7 @@ def get_company(ticker):
                     raise UnsupportedFinancials("No eligible annual statements in USD were found.")
                 saved_at = time()
                 if client.facts is not None:
-                    write_json(cache_dir() / "facts" / f"{cik}.json", {"saved_at": saved_at, "payload": client.facts})
+                    write_facts_cache(cik, {"saved_at": saved_at, "payload": client.facts})
                 live_at = monotonic()
                 frame = with_source(frame, source_for(frame, "Live SEC EDGAR Company Facts"), "live",
                                     datetime.fromtimestamp(saved_at, timezone.utc).isoformat(timespec="seconds"))

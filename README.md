@@ -1,5 +1,13 @@
 # Corporate Financial Intelligence Engine
 
+## Live Demo
+
+[Launch CFIE](https://cfie.vercel.app/)
+
+The application is publicly accessible.
+Initial loading may take longer due to
+free-tier backend hosting.
+
 CFIE v1.0.0 is a local financial research workstation. It brings annual statements, filing provenance, peer comparisons, and revenue models into one interface. The bundled December 2026 SEC EDGAR directory contains **10,358 ticker records across 7,965 issuer CIKs**. Financial coverage depends on eligible annual filings and available tags. Five issuers have curated offline examples.
 
 ![Company overview](research/screenshots/overview.png)

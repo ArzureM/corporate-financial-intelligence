@@ -1,0 +1,332 @@
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+from typing import Annotated, Literal
+
+import numpy as np
+import pandas as pd
+from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field, model_validator
+
+from backend.company_directory import DEFAULTS, directory, seconds
+from backend.data import ROOT, get_company, normalize, resolve
+from src.sec_client import SECClient
+from src.benchmark_engine import BenchmarkEngine
+from src.financial_processor import FinancialProcessor
+from src.forecast_engine import ForecastEngine
+from src.insights_engine import InsightsEngine
+from src.ratio_engine import RatioEngine
+from src.scenario_engine import ScenarioEngine
+from src.validation_engine import ValidationEngine
+
+app = FastAPI(title="Corporate Financial Intelligence API", version="2.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.getenv("CFI_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(","),
+    allow_methods=["GET"], allow_headers=["*"],
+)
+DATE = "Fiscal Period End"
+STATEMENTS = {
+    "income": ["Revenue", "Cost of Revenue", "Gross Profit", "Operating Income", "Net Income"],
+    "balance": ["Current Assets", "Total Assets", "Current Liabilities", "Total Liabilities", "Shareholder Equity"],
+    "cash": ["Operating Cash Flow", "Capital Expenditures", "Free Cash Flow"],
+}
+DEFINITIONS = {
+    "Profitability": {
+        "Gross Margin (%)": "Gross profit / revenue",
+        "Operating Margin (%)": "Operating income / revenue",
+        "Net Profit Margin (%)": "Net income / revenue",
+        "Return on Assets (%)": "Net income / average assets",
+        "Return on Equity (%)": "Net income / average positive equity",
+    },
+    "Liquidity": {"Current Ratio": "Current assets / current liabilities"},
+    "Leverage": {
+        "Liabilities to Assets (%)": "Total liabilities / total assets",
+        "Liabilities to Equity": "Total liabilities / positive equity",
+    },
+    "Efficiency": {"Asset Turnover": "Revenue / average assets"},
+    "Growth": {
+        "Revenue Growth (%)": "Change in revenue / positive prior annual revenue",
+        "Net Income Growth (%)": "Change in net income / positive prior annual net income",
+    },
+    "Cash flow": {
+        "Operating Cash Flow Margin (%)": "Operating cash flow / revenue",
+        "Cash Conversion Ratio": "Operating cash flow / net income",
+        "Free Cash Flow Margin (%)": "Free cash flow / revenue",
+        "Capital Expenditure Ratio (%)": "Capital expenditures / revenue",
+    },
+}
+RATIOS = [metric for group in DEFINITIONS.values() for metric in group]
+METRICS = [metric for group in STATEMENTS.values() for metric in group]
+Years = Annotated[int, Query(ge=1, le=20)]
+Horizon = Annotated[int, Query(ge=1, le=5)]
+Model = Literal["Linear Regression", "CAGR", "Average Growth", "Naive"]
+Section = Literal["income", "balance", "cash"]
+
+
+class Company(BaseModel):
+    ticker: str
+    name: str
+    cik: str
+
+
+PEER_LIMIT = seconds("CFI_MAX_PEERS", 8, maximum=16)
+
+
+def audited_ticker(company):
+    return next((ticker for ticker, cik in BenchmarkEngine.COMPANIES.items()
+                 if cik == company.cik), company.ticker)
+
+
+def industry_fields(frame, section=None):
+    profile = frame.attrs.get("industry_profile", "general")
+    fields = FinancialProcessor.INDUSTRY_METRICS.get(profile, {})
+    return [name for name in fields if section is None
+            or section == ("balance" if name in FinancialProcessor.STOCKS else "income")]
+
+
+class ScenarioInputs(BaseModel):
+    horizon: int = Field(3, ge=1, le=5)
+    growth: float | None = Field(None, ge=-100, le=200, allow_inf_nan=False)
+    profit_margin: float | None = Field(None, ge=-100, le=100, allow_inf_nan=False)
+    fcf_margin: float | None = Field(None, ge=-100, le=100, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def all_assumptions(self):
+        count = sum(value is not None for value in (self.growth, self.profit_margin, self.fcf_margin))
+        if count not in (0, 3):
+            raise ValueError("Supply all three custom assumptions.")
+        return self
+
+
+def records(frame):
+    return json.loads(frame.replace([np.inf, -np.inf], np.nan).to_json(
+        orient="records", date_format="iso", double_precision=15,
+    ))
+
+
+def dated(frame):
+    return frame.assign(**{DATE: pd.DatetimeIndex(frame.index).strftime("%Y-%m-%d")})
+
+
+def statements_frame(frame, section, years):
+    columns = (STATEMENTS[section] if section else METRICS) + industry_fields(frame, section)
+    result = frame.reindex(columns=columns).copy()
+    consecutive = pd.Series(frame.index, index=frame.index).diff().dt.days.between(350, 380)
+    for metric in columns:
+        result[f"{metric} YoY (%)"] = RatioEngine.growth(result[metric], consecutive)
+    return dated(result.tail(years))
+
+
+@app.get("/")
+@app.get("/api/health")
+def health():
+    try:
+        SECClient.user_agent()
+        configured = True
+    except ValueError:
+        configured = False
+    return {"status": "operational", "version": app.version, "live_sec_configured": configured}
+
+
+@app.get("/api/companies", response_model=list[Company])
+@app.get("/api/companies/search", response_model=list[Company])
+def companies(q: Annotated[str, Query(max_length=80)] = "",
+              limit: Annotated[int, Query(ge=1, le=50)] = 12):
+    """Search the directory. An empty query returns the offline demo companies."""
+    return [Company(ticker=entry.ticker, name=entry.name, cik=entry.cik)
+            for entry in directory.search(q, limit)]
+
+
+@app.get("/api/directory")
+def directory_info():
+    entries = directory.get()
+    return {"tickers": len(entries), "issuers": len({entry.cik for entry in entries.values()}),
+            "max_peers": PEER_LIMIT}
+
+
+@app.get("/api/company/{ticker}", response_model=Company)
+def company_identity(ticker: str):
+    company = resolve(ticker)
+    return Company(ticker=company.ticker, name=company.name, cik=company.cik)
+
+
+@app.get("/api/company/{ticker}/overview")
+def overview(ticker: str):
+    frame = get_company(ticker)
+    growth = statements_frame(frame, None, 1).filter(like=" YoY (%)")
+    return {**records(dated(frame.tail(1).join(growth)))[0], "Source": frame.attrs.get("source"),
+            "Source Origin": frame.attrs.get("source_origin"), "Source Mode": frame.attrs.get("source_mode"),
+            "Fetched At": frame.attrs.get("fetched_at"),
+            "CIK": frame.attrs.get("cik"), "Industry Profile": frame.attrs.get("industry_profile", "general")}
+
+
+@app.get("/api/company/{ticker}/financials")
+def financials(ticker: str, years: Years = 10, section: Section | None = None):
+    frame = get_company(ticker)
+    if section:
+        return records(statements_frame(frame, section, years))
+    growth = statements_frame(frame, None, years).filter(like=" YoY (%)")
+    return records(dated(frame.tail(years).join(growth)))
+
+
+@app.get("/api/company/{ticker}/ratios")
+def ratios(ticker: str, years: Years = 10):
+    return {"definitions": DEFINITIONS, "history": records(dated(get_company(ticker).tail(years).reindex(columns=RATIOS)))}
+
+
+@app.get("/api/company/{ticker}/insights")
+def insights(ticker: str) -> dict[str, str]:
+    return InsightsEngine(get_company(ticker)).generate_insights()
+
+
+def forecast_payload(frame, horizon, model=None):
+    engine = ForecastEngine(frame)
+    prediction, scores = engine.forecast(horizon=horizon, model=model)
+    return {
+        "forecasts": records(prediction), "backtesting": records(scores),
+        "holdout": records(engine.backtest("Holdout")),
+        "details": records(engine.evaluation_details()), "point_in_time": bool(engine.observations),
+    }
+
+
+@app.get("/api/company/{ticker}/forecast")
+@app.get("/api/company/{ticker}/backtest")
+def forecast(ticker: str, horizon: Horizon = 3, model: Model | None = None):
+    try:
+        return forecast_payload(get_company(ticker), horizon, model)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+
+
+@app.get("/api/company/{ticker}/scenarios")
+def scenarios(ticker: str, inputs: Annotated[ScenarioInputs, Query()]):
+    try:
+        engine = ScenarioEngine(get_company(ticker))
+        if inputs.growth is not None and inputs.profit_margin is not None and inputs.fcf_margin is not None:
+            return records(engine.custom(inputs.horizon, inputs.growth / 100,
+                                         inputs.profit_margin / 100, inputs.fcf_margin / 100))
+        return records(engine.generate_scenarios(horizon=inputs.horizon))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+
+
+@app.get("/api/benchmark")
+def benchmark(tickers: Annotated[str | None, Query(max_length=336)] = None, years: Years = 1):
+    symbols = list(DEFAULTS[:PEER_LIMIT]) if tickers is None else tickers.split(",")
+    if len(symbols) > PEER_LIMIT:
+        raise HTTPException(422, f"Select at most {PEER_LIMIT} peers.")
+    selected = {}
+    for symbol in symbols:
+        company = resolve(symbol.strip())
+        selected.setdefault(company.cik, company)
+
+    def load(company):
+        try:
+            frame = get_company(company.ticker)
+        except HTTPException as error:
+            if error.status_code not in (422, 503):
+                raise
+            return [{"Ticker": company.ticker, "Company": company.name, "Source": "Unavailable", "Availability": error.detail}]
+        return records(dated(frame.tail(years)).assign(
+            Source=frame.attrs.get("source"), **{"Source Mode": frame.attrs.get("source_mode"),
+            "Fetched At": frame.attrs.get("fetched_at"), "Industry Profile": frame.attrs.get("industry_profile", "general")}))
+
+    with ThreadPoolExecutor(max_workers=min(4, len(selected))) as executor:
+        return [row for series in executor.map(load, selected.values()) for row in series]
+
+
+@app.get("/api/company/{ticker}/validation")
+def validation(ticker: str):
+    company = resolve(ticker)
+    baseline = audited_ticker(company)
+    frame = get_company(ticker).tail(5)
+    statements = frame.reindex(columns=METRICS).replace([np.inf, -np.inf], np.nan)
+    missing = int(statements.isna().sum().sum())
+    checks = ValidationEngine(frame).check_accounting_equation()
+    provenance = frame.attrs.get("provenance", {})
+    archive = pd.read_csv(ROOT / "research" / "financial_reconciliation.csv")
+    audit = archive.loc[archive["company"].eq(baseline)]
+    capture_path = ROOT / "research" / "captured_reconciliation.csv"
+    capture = pd.read_csv(capture_path) if capture_path.exists() else pd.DataFrame()
+    capture_summary = None
+    if not capture.empty and capture["company"].eq(baseline).any():
+        reviewed = capture.loc[capture["company"].eq(baseline)]
+        status = reviewed["verification_status"]
+        capture_summary = {
+            "reported_matches": int(status.eq("Match").sum()),
+            "derived_matches": int(status.eq("Match (filing lines summed)").sum()),
+            "missing_baseline": int(status.eq("Missing extracted baseline").sum()),
+            "differences": records(reviewed.loc[status.eq("Difference")]),
+        }
+    predecessor = frame.attrs.get("predecessor")
+    facts_cik = predecessor["cik"] if predecessor else company.cik
+    return {
+        "ticker": company.ticker, "cik": facts_cik, "listing_cik": company.cik,
+        "predecessor": predecessor, "periods": len(frame),
+        "industry_profile": frame.attrs.get("industry_profile", "general"),
+        "has_archived_reconciliation": not audit.empty,
+        "coverage": "partial" if missing else "extracted", "source": frame.attrs.get("source"),
+        "source_origin": frame.attrs.get("source_origin"),
+        "source_mode": frame.attrs.get("source_mode"), "fetched_at": frame.attrs.get("fetched_at"),
+        "source_url": f"https://data.sec.gov/api/xbrl/companyfacts/CIK{facts_cik}.json",
+        "completeness": (1 - missing / statements.size) * 100,
+        "missing_values": missing,
+        "accounting_checks_passed": int(checks.eq(True).sum()),
+        "accounting_checks_failed": int(checks.eq(False).sum()),
+        "accounting_checks_unknown": int(checks.isna().sum()),
+        "independently_verified": False,
+        "captured_reconciliation": capture_summary,
+        "archived_reconciliation": {
+            "matched": int(audit["verification_status"].str.startswith("Match").sum()),
+            "differences": int(audit["verification_status"].eq("Difference").sum()),
+            "missing_baseline": int(audit["verification_status"].eq("Missing extracted baseline").sum()),
+        },
+        "period_details": [
+            {"date": end.date().isoformat(),
+             "missing": statements.columns[statements.loc[end].isna()].tolist(),
+             "equation": "Unavailable" if pd.isna(checks.loc[end]) else ("Pass" if checks.loc[end] else "Fail"),
+             "provenance": provenance.get(end.date().isoformat(), {})}
+            for end in frame.index[::-1]
+        ],
+    }
+
+
+@app.get("/api/company/{ticker}/reconciliation.csv")
+def reconciliation_report(ticker: str):
+    archive = pd.read_csv(ROOT / "research" / "financial_reconciliation.csv")
+    company = resolve(ticker)
+    ticker = company.ticker
+    report = archive.loc[archive["company"].eq(audited_ticker(company))]
+    return Response(report.to_csv(index=False), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{ticker}-reconciliation.csv"'})
+
+
+@app.get("/api/company/{ticker}/reports/{kind}.csv")
+def download(ticker: str, kind: Literal["financials", "income", "balance", "cash", "ratios", "research"], years: Years = 10):
+    frame = get_company(ticker)
+    if kind == "research":
+        latest = records(dated(frame.tail(1)))[0]
+        rows = [("Latest annual results", metric, latest.get(metric)) for metric in [DATE, *METRICS, *industry_fields(frame), *RATIOS]]
+        rows.extend((
+            ("Data source", "Source", frame.attrs.get("source")),
+            ("Data source", "SEC retrieval time", frame.attrs.get("fetched_at")),
+        ))
+        rows.extend(("Commentary", key, value)
+                    for key, value in InsightsEngine(frame).generate_insights().items())
+        try:
+            projections = forecast_payload(frame, 3)["forecasts"]
+            rows.extend(("Forecast revenue (USD)", str(row["Fiscal Year"]), row["Forecast Revenue"]) for row in projections)
+        except ValueError:
+            rows.append(("Forecast", "Availability", "Insufficient eligible history"))
+        report = pd.DataFrame(rows, columns=["Section", "Metric", "Value"])
+    elif kind == "ratios":
+        report = dated(frame.tail(years).reindex(columns=RATIOS))
+    else:
+        report = statements_frame(frame, None if kind == "financials" else kind, years)
+    if kind != "research":
+        report = report.assign(Source=frame.attrs.get("source"), **{"SEC Retrieved At": frame.attrs.get("fetched_at")})
+    return Response(report.replace([np.inf, -np.inf], np.nan).to_csv(index=False),
+                    media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{normalize(ticker)}-{kind}.csv"'})

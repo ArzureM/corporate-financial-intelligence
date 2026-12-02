@@ -1,0 +1,121 @@
+ticker,period_end,metric,value_usd,filing_url,filed,basis,tag
+AAPL,2017-09-30,Revenue,229234000000,https://www.sec.gov/Archives/edgar/data/320193/000032019319000119/0000320193-19-000119-index.html,2019-10-31,reported,RevenueFromContractWithCustomerExcludingAssessedTax
+AAPL,2017-09-30,Net Income,48351000000,https://www.sec.gov/Archives/edgar/data/320193/000032019319000119/0000320193-19-000119-index.html,2019-10-31,reported,NetIncomeLoss
+AAPL,2017-09-30,Gross Profit,88186000000,https://www.sec.gov/Archives/edgar/data/320193/000032019319000119/0000320193-19-000119-index.html,2019-10-31,reported,GrossProfit
+AAPL,2017-09-30,Operating Income,61344000000,https://www.sec.gov/Archives/edgar/data/320193/000032019319000119/0000320193-19-000119-index.html,2019-10-31,reported,OperatingIncomeLoss
+AAPL,2017-09-30,Total Assets,375319000000,https://www.sec.gov/Archives/edgar/data/320193/000032019318000145/0000320193-18-000145-index.html,2018-11-05,reported,Assets
+AAPL,2017-09-30,Total Liabilities,241272000000,https://www.sec.gov/Archives/edgar/data/320193/000032019318000145/0000320193-18-000145-index.html,2018-11-05,reported,Liabilities
+AAPL,2017-09-30,Shareholder Equity,134047000000,https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.html,2020-10-30,reported,StockholdersEquity
+AAPL,2017-09-30,Operating Cash Flow,64225000000,https://www.sec.gov/Archives/edgar/data/320193/000032019319000119/0000320193-19-000119-index.html,2019-10-31,reported,NetCashProvidedByUsedInOperatingActivities
+AAPL,2017-09-30,Cost of Revenue,141048000000,https://www.sec.gov/Archives/edgar/data/320193/000032019319000119/0000320193-19-000119-index.html,2019-10-31,reported,CostOfGoodsAndServicesSold
+AAPL,2017-09-30,Current Assets,128645000000,https://www.sec.gov/Archives/edgar/data/320193/000032019318000145/0000320193-18-000145-index.html,2018-11-05,reported,AssetsCurrent
+AAPL,2017-09-30,Current Liabilities,100814000000,https://www.sec.gov/Archives/edgar/data/320193/000032019318000145/0000320193-18-000145-index.html,2018-11-05,reported,LiabilitiesCurrent
+AAPL,2017-09-30,Capital Expenditures,12451000000,https://www.sec.gov/Archives/edgar/data/320193/000032019319000119/0000320193-19-000119-index.html,2019-10-31,reported,PaymentsToAcquirePropertyPlantAndEquipment
+AAPL,2018-09-29,Revenue,265595000000,https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.html,2020-10-30,reported,RevenueFromContractWithCustomerExcludingAssessedTax
+AAPL,2018-09-29,Net Income,59531000000,https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.html,2020-10-30,reported,NetIncomeLoss
+AAPL,2018-09-29,Gross Profit,101839000000,https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.html,2020-10-30,reported,GrossProfit
+AAPL,2018-09-29,Operating Income,70898000000,https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.html,2020-10-30,reported,OperatingIncomeLoss
+AAPL,2018-09-29,Total Assets,365725000000,https://www.sec.gov/Archives/edgar/data/320193/000032019319000119/0000320193-19-000119-index.html,2019-10-31,reported,Assets
+AAPL,2018-09-29,Total Liabilities,258578000000,https://www.sec.gov/Archives/edgar/data/320193/000032019319000119/0000320193-19-000119-index.html,2019-10-31,reported,Liabilities
+AAPL,2018-09-29,Shareholder Equity,107147000000,https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/0000320193-21-000105-index.html,2021-10-29,reported,StockholdersEquity
+AAPL,2018-09-29,Operating Cash Flow,77434000000,https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.html,2020-10-30,reported,NetCashProvidedByUsedInOperatingActivities
+AAPL,2018-09-29,Cost of Revenue,163756000000,https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.html,2020-10-30,reported,CostOfGoodsAndServicesSold
+AAPL,2018-09-29,Current Assets,131339000000,https://www.sec.gov/Archives/edgar/data/320193/000032019319000119/0000320193-19-000119-index.html,2019-10-31,reported,AssetsCurrent
+AAPL,2018-09-29,Current Liabilities,115929000000,https://www.sec.gov/Archives/edgar/data/320193/000032019319000119/0000320193-19-000119-index.html,2019-10-31,reported,LiabilitiesCurrent
+AAPL,2018-09-29,Capital Expenditures,13313000000,https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.html,2020-10-30,reported,PaymentsToAcquirePropertyPlantAndEquipment
+AAPL,2019-09-28,Revenue,260174000000,https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/0000320193-21-000105-index.html,2021-10-29,reported,RevenueFromContractWithCustomerExcludingAssessedTax
+AAPL,2019-09-28,Net Income,55256000000,https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/0000320193-21-000105-index.html,2021-10-29,reported,NetIncomeLoss
+AAPL,2019-09-28,Gross Profit,98392000000,https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/0000320193-21-000105-index.html,2021-10-29,reported,GrossProfit
+AAPL,2019-09-28,Operating Income,63930000000,https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/0000320193-21-000105-index.html,2021-10-29,reported,OperatingIncomeLoss
+AAPL,2019-09-28,Total Assets,338516000000,https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.html,2020-10-30,reported,Assets
+AAPL,2019-09-28,Total Liabilities,248028000000,https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.html,2020-10-30,reported,Liabilities
+AAPL,2019-09-28,Shareholder Equity,90488000000,https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.html,2022-10-28,reported,StockholdersEquity
+AAPL,2019-09-28,Operating Cash Flow,69391000000,https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/0000320193-21-000105-index.html,2021-10-29,reported,NetCashProvidedByUsedInOperatingActivities
+AAPL,2019-09-28,Cost of Revenue,161782000000,https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/0000320193-21-000105-index.html,2021-10-29,reported,CostOfGoodsAndServicesSold
+AAPL,2019-09-28,Current Assets,162819000000,https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.html,2020-10-30,reported,AssetsCurrent
+AAPL,2019-09-28,Current Liabilities,105718000000,https://www.sec.gov/Archives/edgar/data/320193/000032019320000096/0000320193-20-000096-index.html,2020-10-30,reported,LiabilitiesCurrent
+AAPL,2019-09-28,Capital Expenditures,10495000000,https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/0000320193-21-000105-index.html,2021-10-29,reported,PaymentsToAcquirePropertyPlantAndEquipment
+AAPL,2020-09-26,Revenue,274515000000,https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.html,2022-10-28,reported,RevenueFromContractWithCustomerExcludingAssessedTax
+AAPL,2020-09-26,Net Income,57411000000,https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.html,2022-10-28,reported,NetIncomeLoss
+AAPL,2020-09-26,Gross Profit,104956000000,https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.html,2022-10-28,reported,GrossProfit
+AAPL,2020-09-26,Operating Income,66288000000,https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.html,2022-10-28,reported,OperatingIncomeLoss
+AAPL,2020-09-26,Total Assets,323888000000,https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/0000320193-21-000105-index.html,2021-10-29,reported,Assets
+AAPL,2020-09-26,Total Liabilities,258549000000,https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/0000320193-21-000105-index.html,2021-10-29,reported,Liabilities
+AAPL,2020-09-26,Shareholder Equity,65339000000,https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.html,2023-11-03,reported,StockholdersEquity
+AAPL,2020-09-26,Operating Cash Flow,80674000000,https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.html,2022-10-28,reported,NetCashProvidedByUsedInOperatingActivities
+AAPL,2020-09-26,Cost of Revenue,169559000000,https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.html,2022-10-28,reported,CostOfGoodsAndServicesSold
+AAPL,2020-09-26,Current Assets,143713000000,https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/0000320193-21-000105-index.html,2021-10-29,reported,AssetsCurrent
+AAPL,2020-09-26,Current Liabilities,105392000000,https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/0000320193-21-000105-index.html,2021-10-29,reported,LiabilitiesCurrent
+AAPL,2020-09-26,Capital Expenditures,7309000000,https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.html,2022-10-28,reported,PaymentsToAcquirePropertyPlantAndEquipment
+AAPL,2021-09-25,Revenue,365817000000,https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.html,2023-11-03,reported,RevenueFromContractWithCustomerExcludingAssessedTax
+AAPL,2021-09-25,Net Income,94680000000,https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.html,2023-11-03,reported,NetIncomeLoss
+AAPL,2021-09-25,Gross Profit,152836000000,https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.html,2023-11-03,reported,GrossProfit
+AAPL,2021-09-25,Operating Income,108949000000,https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.html,2023-11-03,reported,OperatingIncomeLoss
+AAPL,2021-09-25,Total Assets,351002000000,https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.html,2022-10-28,reported,Assets
+AAPL,2021-09-25,Total Liabilities,287912000000,https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.html,2022-10-28,reported,Liabilities
+AAPL,2021-09-25,Shareholder Equity,63090000000,https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.html,2024-11-01,reported,StockholdersEquity
+AAPL,2021-09-25,Operating Cash Flow,104038000000,https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.html,2023-11-03,reported,NetCashProvidedByUsedInOperatingActivities
+AAPL,2021-09-25,Cost of Revenue,212981000000,https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.html,2023-11-03,reported,CostOfGoodsAndServicesSold
+AAPL,2021-09-25,Current Assets,134836000000,https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.html,2022-10-28,reported,AssetsCurrent
+AAPL,2021-09-25,Current Liabilities,125481000000,https://www.sec.gov/Archives/edgar/data/320193/000032019322000108/0000320193-22-000108-index.html,2022-10-28,reported,LiabilitiesCurrent
+AAPL,2021-09-25,Capital Expenditures,11085000000,https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.html,2023-11-03,reported,PaymentsToAcquirePropertyPlantAndEquipment
+AAPL,2022-09-24,Revenue,394328000000,https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.html,2024-11-01,reported,RevenueFromContractWithCustomerExcludingAssessedTax
+AAPL,2022-09-24,Net Income,99803000000,https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.html,2024-11-01,reported,NetIncomeLoss
+AAPL,2022-09-24,Gross Profit,170782000000,https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.html,2024-11-01,reported,GrossProfit
+AAPL,2022-09-24,Operating Income,119437000000,https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.html,2024-11-01,reported,OperatingIncomeLoss
+AAPL,2022-09-24,Total Assets,352755000000,https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.html,2023-11-03,reported,Assets
+AAPL,2022-09-24,Total Liabilities,302083000000,https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.html,2023-11-03,reported,Liabilities
+AAPL,2022-09-24,Shareholder Equity,50672000000,https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html,2025-10-31,reported,StockholdersEquity
+AAPL,2022-09-24,Operating Cash Flow,122151000000,https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.html,2024-11-01,reported,NetCashProvidedByUsedInOperatingActivities
+AAPL,2022-09-24,Cost of Revenue,223546000000,https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.html,2024-11-01,reported,CostOfGoodsAndServicesSold
+AAPL,2022-09-24,Current Assets,135405000000,https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.html,2023-11-03,reported,AssetsCurrent
+AAPL,2022-09-24,Current Liabilities,153982000000,https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/0000320193-23-000106-index.html,2023-11-03,reported,LiabilitiesCurrent
+AAPL,2022-09-24,Capital Expenditures,10708000000,https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.html,2024-11-01,reported,PaymentsToAcquirePropertyPlantAndEquipment
+AAPL,2023-09-30,Revenue,383285000000,https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html,2025-10-31,reported,RevenueFromContractWithCustomerExcludingAssessedTax
+AAPL,2023-09-30,Net Income,96995000000,https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html,2025-10-31,reported,NetIncomeLoss
+AAPL,2023-09-30,Gross Profit,169148000000,https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html,2025-10-31,reported,GrossProfit
+AAPL,2023-09-30,Operating Income,114301000000,https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html,2025-10-31,reported,OperatingIncomeLoss
+AAPL,2023-09-30,Total Assets,352583000000,https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.html,2024-11-01,reported,Assets
+AAPL,2023-09-30,Total Liabilities,290437000000,https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.html,2024-11-01,reported,Liabilities
+AAPL,2023-09-30,Shareholder Equity,62146000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,StockholdersEquity
+AAPL,2023-09-30,Operating Cash Flow,110543000000,https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html,2025-10-31,reported,NetCashProvidedByUsedInOperatingActivities
+AAPL,2023-09-30,Cost of Revenue,214137000000,https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html,2025-10-31,reported,CostOfGoodsAndServicesSold
+AAPL,2023-09-30,Current Assets,143566000000,https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.html,2024-11-01,reported,AssetsCurrent
+AAPL,2023-09-30,Current Liabilities,145308000000,https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.html,2024-11-01,reported,LiabilitiesCurrent
+AAPL,2023-09-30,Capital Expenditures,10959000000,https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html,2025-10-31,reported,PaymentsToAcquirePropertyPlantAndEquipment
+AAPL,2024-09-28,Revenue,391035000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,RevenueFromContractWithCustomerExcludingAssessedTax
+AAPL,2024-09-28,Net Income,93736000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,NetIncomeLoss
+AAPL,2024-09-28,Gross Profit,180683000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,GrossProfit
+AAPL,2024-09-28,Operating Income,123216000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,OperatingIncomeLoss
+AAPL,2024-09-28,Total Assets,364980000000,https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html,2025-10-31,reported,Assets
+AAPL,2024-09-28,Total Liabilities,308030000000,https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html,2025-10-31,reported,Liabilities
+AAPL,2024-09-28,Shareholder Equity,56950000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,StockholdersEquity
+AAPL,2024-09-28,Operating Cash Flow,118254000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,NetCashProvidedByUsedInOperatingActivities
+AAPL,2024-09-28,Cost of Revenue,210352000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,CostOfGoodsAndServicesSold
+AAPL,2024-09-28,Current Assets,152987000000,https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html,2025-10-31,reported,AssetsCurrent
+AAPL,2024-09-28,Current Liabilities,176392000000,https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html,2025-10-31,reported,LiabilitiesCurrent
+AAPL,2024-09-28,Capital Expenditures,9447000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,PaymentsToAcquirePropertyPlantAndEquipment
+AAPL,2025-09-27,Revenue,416161000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,RevenueFromContractWithCustomerExcludingAssessedTax
+AAPL,2025-09-27,Net Income,112010000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,NetIncomeLoss
+AAPL,2025-09-27,Gross Profit,195201000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,GrossProfit
+AAPL,2025-09-27,Operating Income,133050000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,OperatingIncomeLoss
+AAPL,2025-09-27,Total Assets,359241000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,Assets
+AAPL,2025-09-27,Total Liabilities,285508000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,Liabilities
+AAPL,2025-09-27,Shareholder Equity,73733000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,StockholdersEquity
+AAPL,2025-09-27,Operating Cash Flow,111482000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,NetCashProvidedByUsedInOperatingActivities
+AAPL,2025-09-27,Cost of Revenue,220960000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,CostOfGoodsAndServicesSold
+AAPL,2025-09-27,Current Assets,147957000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,AssetsCurrent
+AAPL,2025-09-27,Current Liabilities,165631000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,LiabilitiesCurrent
+AAPL,2025-09-27,Capital Expenditures,12715000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,PaymentsToAcquirePropertyPlantAndEquipment
+AAPL,2026-09-26,Revenue,478834000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,RevenueFromContractWithCustomerExcludingAssessedTax
+AAPL,2026-09-26,Net Income,132175000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,NetIncomeLoss
+AAPL,2026-09-26,Gross Profit,233602000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,GrossProfit
+AAPL,2026-09-26,Operating Income,158063000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,OperatingIncomeLoss
+AAPL,2026-09-26,Total Assets,404548000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,Assets
+AAPL,2026-09-26,Total Liabilities,292455000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,Liabilities
+AAPL,2026-09-26,Shareholder Equity,112093000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,StockholdersEquity
+AAPL,2026-09-26,Operating Cash Flow,145097000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,NetCashProvidedByUsedInOperatingActivities
+AAPL,2026-09-26,Cost of Revenue,245232000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,CostOfGoodsAndServicesSold
+AAPL,2026-09-26,Current Assets,173857000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,AssetsCurrent
+AAPL,2026-09-26,Current Liabilities,169915000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,LiabilitiesCurrent
+AAPL,2026-09-26,Capital Expenditures,9041000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.html,2026-11-03,reported,PaymentsToAcquirePropertyPlantAndEquipment

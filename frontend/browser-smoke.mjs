@@ -1,0 +1,231 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { chromium } from 'playwright-core'
+
+const browser = await chromium.launch({
+  channel: process.env.CFI_BROWSER_CHANNEL || 'chrome',
+  headless: true,
+})
+try {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  const base = process.env.CFI_TEST_URL || 'http://127.0.0.1:5173'
+  const screenshots = process.env.CFI_SCREENSHOTS
+  const review = process.env.CFI_REVIEW_SCREENSHOTS
+  const nav = (name) => page.getByRole('navigation').getByRole('link', { name })
+  const watchlist = page.locator('header details.watchlist')
+  async function selectWatchlist(ticker) {
+    await watchlist.locator('summary').click()
+    await watchlist.getByRole('button', { name: new RegExp('^' + ticker) }).click()
+    assert.equal(await watchlist.getAttribute('open'), null)
+  }
+  const text = (value) => page.getByText(value, { exact: true }).first().waitFor()
+  async function overviewReady() {
+    await text('$478.83B')
+    await page.getByRole('img', { name: /Revenue.*by Year/ }).first().waitFor()
+    await text('Independent verification')
+    await text('2028')
+  }
+  await page.goto(base)
+  await overviewReady()
+  await page.getByRole('columnheader', { name: 'Forecasting model' }).waitFor()
+  assert.equal(await page.getByRole('navigation', { name: 'Research pages' }).getByRole('link').count(), 8)
+  const overviewSections = await page.locator('.overview-content h2').allTextContents()
+  assert.deepEqual(overviewSections, ['Financial summary', 'Historical financials', 'Financial performance commentary', 'Revenue forecast preview', 'Filing coverage and verification'])
+  await page.getByLabel('Annual history').selectOption('3')
+  await page.getByRole('img', { name: /Revenue.*by Year/ }).first().waitFor()
+  await page.getByLabel('Annual history').selectOption('10')
+
+  await nav('Financial statements').click()
+  await page.getByLabel('Units').selectOption('M')
+  await text('Metric · USD millions')
+  await page.getByLabel('Common size').check()
+  await text('Metric · % of revenue')
+  await page.getByLabel('Historical trend').selectOption('Revenue')
+  await page.getByRole('img', { name: /Revenue by Year · %/ }).waitFor()
+  await page.getByRole('button', { name: 'Balance sheet' }).click()
+  await text('Total Assets')
+  await page.getByLabel('Show YoY growth').check()
+  await text('Metric · YoY %')
+  await page.getByRole('button', { name: 'Cash flow statement' }).click()
+  await text('Capital Expenditures')
+  const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'CSV' }).click()])
+  assert.equal(csv.suggestedFilename(), 'AAPL-cash.csv')
+
+  await nav('Financial ratios').click()
+  await page.getByLabel('Metric', { exact: true }).selectOption('Current Ratio')
+  await text('Current assets / current liabilities')
+  await page.getByRole('heading', { name: 'Peer comparison' }).waitFor()
+
+  await nav('Peer benchmarking').click()
+  await text('MSFT · Microsoft Corporation')
+  await page.getByLabel('Toggle metric sort').click()
+  await page.getByLabel('Fiscal comparison').selectOption('2025')
+  await page.getByLabel('Rebase to 100').check()
+  await page.getByRole('img', { name: /by Year · index/ }).waitFor()
+  await page.getByLabel('MSFT', { exact: true }).uncheck()
+  await page.getByText('MSFT · Microsoft Corporation', { exact: true }).waitFor({ state: 'hidden' })
+
+  await nav('Revenue forecasting').click()
+  await page.getByLabel('Model', { exact: true }).selectOption('Naive')
+  await page.getByLabel('Horizon').selectOption('5')
+  await text('2031')
+  await page.getByRole('heading', { name: 'Independent holdout' }).waitFor()
+  await page.getByRole('heading', { name: 'Observed one-year forecast errors' }).waitFor()
+
+  await nav('Scenario analysis').click()
+  await page.getByRole('button', { name: 'Custom', exact: true }).click()
+  await page.getByLabel('Revenue growth (%)').fill('10')
+  await page.getByRole('button', { name: 'Apply assumptions' }).click()
+  await text('$526.72B')
+  await page.getByRole('img', { name: /Pessimistic.*Base Case.*Optimistic.*Custom/ }).waitFor()
+
+  await nav('Research reports').click()
+  await page.getByRole('heading', { name: 'Executive summary' }).waitFor()
+  await page.emulateMedia({ media: 'print' })
+  assert(!(await page.locator('.practical-topbar').isVisible()))
+  assert(!(await page.getByRole('navigation', { name: 'Research pages' }).isVisible()))
+  assert(await page.getByRole('heading', { name: 'Annual research report' }).isVisible())
+  await page.emulateMedia({ media: 'screen' })
+  const [report] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('link', { name: 'Download report' }).click(),
+  ])
+  assert.equal(report.suggestedFilename(), 'AAPL-research.csv')
+
+  await nav('Data quality').click()
+  await page.getByText(/2026-09-26 · Equation/).click()
+  await page.getByRole('link', { name: 'Archived reconciliation' }).waitFor()
+  await page.getByRole('link', { name: /Annual filing|0000320193/ }).first().waitFor()
+
+  const search = page.getByRole('textbox', { name: 'Find company by name or ticker' })
+  await search.fill('Microsoft')
+  await page.getByRole('button', { name: /MSFT.*Microsoft Corporation/ }).first().waitFor()
+  await search.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await page.getByRole('heading', { level: 1, name: 'Microsoft Corporation' }).waitFor()
+  await nav('Revenue forecasting').click()
+  await text('2029')
+  await page.getByRole('heading', { name: 'Independent holdout' }).waitFor()
+  await page.getByRole('button', { name: 'Remove from watchlist' }).click()
+  await page.reload()
+  assert.equal(await page.locator('.watchlist').getByText('MSFT', { exact: true }).count(), 0)
+  await page.evaluate(() => {
+    localStorage.removeItem('cfi-watchlist')
+    localStorage.removeItem('cfi-company')
+  })
+  await page.reload()
+
+  for (const viewport of [{ width: 820, height: 1000 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    await nav('Company overview').click()
+    await overviewReady()
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    if (viewport.width === 390) {
+      const more = page.getByRole('button', { name: /More research tabs/ })
+      await more.focus()
+      await more.press('Enter')
+      await page.waitForFunction(() => document.getElementById('research-tabs').scrollLeft > 0)
+      await page.getByRole('button', { name: /Earlier research tabs/ }).press('Enter')
+    }
+  }
+  await nav('Peer benchmarking').click()
+  await text('AAPL · Apple Inc.')
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+
+  await page.route('**/api/company/AAPL/overview?*', route => route.fulfill({
+    status: 503, json: { detail: 'Financial data temporarily unavailable.' },
+  }))
+  await nav('Company overview').click()
+  await page.reload()
+  await page.getByRole('alert').getByText('Financial data temporarily unavailable.').waitFor()
+  await page.unroute('**/api/company/AAPL/overview?*')
+  await page.getByRole('button', { name: 'Retry request' }).click()
+  await text('$478.83B')
+  const views = {
+    overview: 'Revenue and earnings',
+    statements: 'Income statement',
+    ratios: 'Ratio history',
+    benchmark: 'Peer comparison',
+    forecast: 'Annual revenue forecast',
+    scenarios: 'Scenario assumptions',
+    reports: 'Annual research report',
+    quality: 'Fiscal periods and XBRL provenance',
+  }
+  await page.keyboard.press('Control+k')
+  assert(await search.evaluate(input => input === document.activeElement))
+  await search.press('Escape')
+  const captures = []
+  for (const ticker of ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'META']) {
+    await selectWatchlist(ticker)
+    await page.locator('.context time').waitFor()
+    assert.match(await page.locator('.context').innerText(), /Retrieved|Retrieval time unavailable/)
+    for (const [view, heading] of Object.entries(views)) {
+      await page.evaluate(hash => { location.hash = hash }, view)
+      await page.getByRole('heading', { name: heading, exact: true }).waitFor()
+      await page.locator('main [role=status]').filter({ hasText: 'Loading financial data' }).first().waitFor({ state: 'hidden' })
+      assert.equal(await page.locator('main [role=alert]').count(), 0, ticker + ' ' + view)
+    }
+  }
+  await selectWatchlist('AAPL')
+  for (const viewport of [{ width: 1440, height: 1000 }, { width: 1280, height: 900 }, { width: 1024, height: 768 }, { width: 820, height: 1000 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
+    await page.setViewportSize(viewport)
+    for (const [view, heading] of Object.entries(views)) {
+      await page.evaluate(hash => { location.hash = hash; window.scrollTo(0, 0) }, view)
+      await page.getByRole('heading', { name: heading, exact: true }).waitFor()
+      await page.waitForFunction(() => ![...document.querySelectorAll('main [role=status]')]
+        .some(status => status.textContent.includes('Loading financial data')))
+      assert.equal(await page.locator('main [role=alert]').count(), 0, view + ' at ' + viewport.width)
+      if (view === 'forecast') await page.getByRole('img', { name: /Actual, Projected by Year/ }).waitFor()
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), view + ' at ' + viewport.width)
+      if (review) await page.screenshot({ path: path.join(review, viewport.width + '-' + view + '.png'), animations: 'disabled' })
+      if (screenshots && (viewport.width === 1440 || viewport.width === 390)) {
+        const filename = (view === 'quality' ? 'provenance' : view) + (viewport.width === 390 ? '-mobile' : '') + '.png'
+        if (view === 'quality') await page.locator('.filing-panel summary').first().click()
+        await page.screenshot({ path: path.join(screenshots, filename), fullPage: true, animations: 'disabled' })
+        captures.push(filename)
+      }
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await nav('Financial statements').click()
+  await search.fill('no-company-matches-test-string')
+  await text('No matching companies.')
+  await search.fill('nvda')
+  await page.locator('#company-results button').filter({ hasText: /NVDA/ }).first().waitFor()
+  await search.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await page.getByRole('heading', { level: 1 }).filter({ hasText: /Nvidia/i }).waitFor()
+  assert.equal(new URL(page.url()).hash, '#overview')
+  if (process.env.CFI_BROWSER_DYNAMIC_DATA === '1') {
+    await page.getByRole('button', { name: 'Add to watchlist' }).click()
+    await page.reload()
+    await page.getByRole('button', { name: 'Remove from watchlist' }).waitFor()
+    for (const [view, heading] of Object.entries(views)) {
+      await nav(({ overview: 'Company overview', statements: 'Financial statements', ratios: 'Financial ratios',
+        benchmark: 'Peer benchmarking', forecast: 'Revenue forecasting', scenarios: 'Scenario analysis',
+        reports: 'Research reports', quality: 'Data quality' })[view]).click()
+      await page.getByRole('heading', { name: heading, exact: true }).first().waitFor()
+      assert.equal(await page.locator('main [role=alert]').count(), 0, 'NVDA ' + view)
+    }
+    await text('No independent reconciliation')
+    await nav('Peer benchmarking').click()
+    const peer = page.getByRole('textbox', { name: 'Find a comparison company' })
+    await peer.fill('NVDA')
+    await page.getByRole('group', { name: 'Peer search results' }).getByRole('button', { name: /^NVDA/ }).click()
+    await page.getByText(/^NVDA · /).waitFor()
+    await page.getByLabel('NVDA', { exact: true }).click()
+    await page.getByLabel('NVDA', { exact: true }).waitFor({ state: 'detached' })
+    await page.getByText(/^NVDA · /).waitFor({ state: 'hidden' })
+  } else {
+    await page.getByRole('alert').getByText(/No local financial data for this issuer/).waitFor()
+  }
+  console.log('Dynamic directory search, keyboard selection and ' +
+    (process.env.CFI_BROWSER_DYNAMIC_DATA === '1' ? 'cached issuer watchlist and peer selection' : 'offline unavailable-data state') + ' passed.')
+  assert.deepEqual(errors, [])
+  console.log('Browser smoke passed: eight views × five companies, all views at six widths, overview section order, annual history, common size, indexed peers, report print, downloads, keyboard search, watchlist, custom scenario, freshness, error and retry.')
+  if (captures.length) console.log('Captured ' + captures.join(', '))
+} finally {
+  await browser.close()
+}

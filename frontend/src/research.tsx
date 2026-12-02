@@ -1,0 +1,441 @@
+import { lazy, useState } from 'react'
+import type { FormEvent } from 'react'
+import { companyPath, DATE, reportPath, useApi, useCompanySearch } from './api'
+import type { Company, Forecast, Quality, Ratios, Row } from './api'
+import { DataTable, DownloadLink, money, number, Panel, percent, Status, valueFor } from './components'
+
+const Chart = lazy(() => import('./chart'))
+
+const headline = ['Revenue', 'Net Income', 'Operating Income', 'Free Cash Flow']
+const statements = {
+  income: ['Revenue', 'Cost of Revenue', 'Gross Profit', 'Operating Income', 'Net Income'],
+  balance: ['Current Assets', 'Total Assets', 'Current Liabilities', 'Total Liabilities', 'Shareholder Equity'],
+  cash: ['Operating Cash Flow', 'Capital Expenditures', 'Free Cash Flow'],
+}
+const sectionLabels = { income: 'Income statement', balance: 'Balance sheet', cash: 'Cash flow statement' }
+const dateColumn = { key: DATE, label: 'Fiscal close' }
+const toYears = (rows: Row[]): Row[] => rows.map(row => ({ ...row, Year: String(row[DATE]).slice(0, 4) }))
+
+export function Overview({ ticker, latest }: { ticker: string; latest: Row }) {
+  const [periods, setPeriods] = useState(10)
+  const history = useApi<Row[]>(companyPath(ticker, 'financials?years=' + periods))
+  const insights = useApi<Record<string, string>>(companyPath(ticker, 'insights'))
+  const quality = useApi<Quality>(companyPath(ticker, 'validation'))
+  const forecast = useApi<Forecast>(companyPath(ticker, 'forecast?horizon=2'))
+  const annual = toYears(history.data ?? [])
+  const margins = ['Gross Margin (%)', 'Operating Margin (%)', 'Net Profit Margin (%)']
+  const growth = latest['Revenue YoY (%)'] ?? latest['Revenue Growth (%)']
+  const growthClass = typeof growth === 'number' && growth !== 0 ? (growth > 0 ? 'positive' : 'negative') : undefined
+  const summary = [
+    { title: 'Annual results', rows: [
+      ['Revenue', money(latest.Revenue)],
+      ['Revenue growth (YoY)', <span className={growthClass}>{percent(growth)}</span>],
+      ['Net income', money(latest['Net Income'])],
+      ['Operating income', money(latest['Operating Income'])],
+      ['Free cash flow', money(latest['Free Cash Flow'])],
+    ] },
+    { title: 'Margins and financial health', rows: [
+      ['Gross margin', percent(latest['Gross Margin (%)'])],
+      ['Net profit margin', percent(latest['Net Profit Margin (%)'])],
+      ['Current ratio', valueFor(latest['Current Ratio'], 'Current Ratio', false)],
+      ['Liabilities to assets', percent(latest['Liabilities to Assets (%)'])],
+      ['Free cash flow margin', percent(latest['Free Cash Flow Margin (%)'])],
+    ] },
+  ]
+  return <div className="overview-content">
+    <section aria-labelledby="financial-summary">
+      <h2 id="financial-summary">Financial summary</h2>
+      <div className="overview-pair">
+        {summary.map(({ title, rows }) => <table className="summary-table" key={title}>
+          <thead><tr><th scope="col">{title}</th><th scope="col">Latest fiscal year</th></tr></thead>
+          <tbody>{rows.map(([label, value]) => <tr key={String(label)}><th scope="row">{label}</th><td>{value}</td></tr>)}</tbody>
+        </table>)}
+      </div>
+    </section>
+    <section aria-labelledby="financial-history">
+      <div className="overview-section-head">
+        <h2 id="financial-history">Historical financials</h2>
+        <label className="inline-control">Annual history <select value={periods} onChange={event => setPeriods(+event.target.value)}>
+          {[3, 5, 10, 20].map(period => <option key={period} value={period}>{period} years</option>)}
+        </select></label>
+      </div>
+      {history.data ? <div className="overview-pair history-pair">
+        <section><h3>Revenue and earnings</h3><Chart data={annual} keys={['Revenue', 'Operating Income', 'Net Income']} bars={['Revenue']} x="Year" height={194} /></section>
+        <section><h3>Profitability trends</h3><Chart data={annual} keys={margins} x="Year" unit="%" height={194} /></section>
+      </div> : <div className="chart-placeholder"><Status {...history} /></div>}
+    </section>
+    <section aria-labelledby="performance-commentary">
+      <h2 id="performance-commentary">Financial performance commentary</h2>
+      {insights.data ? <dl className="commentary">{Object.entries(insights.data).map(([title, value]) =>
+        <div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}</dl> : <Status {...insights} />}
+    </section>
+    <div className="overview-pair overview-outlook">
+    <section aria-labelledby="forecast-preview">
+      <div className="overview-section-head"><h2 id="forecast-preview">Revenue forecast preview</h2><a href="#forecast">View revenue models</a></div>
+      {forecast.data ? <DataTable rows={forecast.data.forecasts} columns={[
+        { key: 'Fiscal Year', label: 'Fiscal year' }, { key: 'Forecast Revenue', label: 'Projected revenue (USD)', render: money }, { key: 'Model', label: 'Forecasting model' },
+      ]} /> : <Status {...forecast} />}
+    </section>
+    <section aria-labelledby="filing-coverage">
+      <h2 id="filing-coverage">Filing coverage and verification</h2>
+      {quality.data ? <dl className="metrics">
+        <div><dt>Statement field coverage</dt><dd>{percent(quality.data.completeness)}</dd></div>
+        <div><dt>Accounting checks passed</dt><dd>{quality.data.accounting_checks_passed} / {quality.data.periods}</dd></div>
+        <div><dt>Independent verification</dt><dd>{quality.data.has_archived_reconciliation ? <a href="#quality">Archived reconciliation</a> : "No independent reconciliation"}</dd></div>
+        {quality.data.captured_reconciliation && <div><dt>Captured reconciliation</dt><dd>
+          {quality.data.captured_reconciliation.reported_matches} reported matches · {quality.data.captured_reconciliation.derived_matches} summed-line matches · {quality.data.captured_reconciliation.differences.length} differences · {quality.data.captured_reconciliation.missing_baseline} missing baselines
+        </dd></div>}
+      </dl> : <Status {...quality} />}
+    </section>
+    </div>
+  </div>
+}
+
+export function Statements({ ticker }: { ticker: string }) {
+  const [section, setSection] = useState<keyof typeof statements>('income')
+  const [years, setYears] = useState(5)
+  const [growth, setGrowth] = useState(false)
+  const [millions, setMillions] = useState(false)
+  const [commonSize, setCommonSize] = useState(false)
+  const [trend, setTrend] = useState('')
+  const result = useApi<Row[]>(companyPath(ticker, 'financials?section=' + section + '&years=' + years))
+  const rows = [...(result.data ?? [])].sort((a, b) => String(b[DATE]).localeCompare(String(a[DATE])))
+  const industryMetrics = section === 'income' ? ['Net Interest Income', 'Net Premiums Earned', 'Operating Lease Income']
+    : section === 'balance' ? ['Deposits'] : []
+  const shown = [...statements[section], ...industryMetrics.filter(metric => rows.some(row => Object.hasOwn(row, metric)))]
+  const denominator = section === 'income' ? 'Revenue' : 'Total Assets'
+  const metricValue = (row: Row, metric: string) => {
+    if (growth) return row[metric + ' YoY (%)']
+    const value = row[metric], base = row[denominator]
+    if (commonSize) return typeof value === 'number' && typeof base === 'number' && base > 0 ? 100 * value / base : null
+    return value
+  }
+  return <Panel className="statement-sheet" title={sectionLabels[section]} action={<DownloadLink href={reportPath(ticker, section, years)} />}>
+    <div className="controls">
+      {Object.entries(sectionLabels).map(([key, label]) => <button key={key} aria-pressed={key === section}
+        onClick={() => { setSection(key as keyof typeof statements); setTrend(''); if (key === 'cash') setCommonSize(false) }}>{label}</button>)}
+      <label>Annual periods <select aria-label="Annual periods" value={years} onChange={event => setYears(+event.target.value)}>{[3, 5, 10, 20].map(n => <option key={n}>{n}</option>)}</select></label>
+      <label><input type="checkbox" checked={growth} onChange={event => { setGrowth(event.target.checked); setCommonSize(false) }} /> Show YoY growth</label>
+      {section !== 'cash' && <label><input type="checkbox" checked={commonSize} onChange={event => { setCommonSize(event.target.checked); setGrowth(false) }} /> Common size</label>}
+      <label>Units <select value={millions ? 'M' : 'B'} disabled={growth || commonSize} onChange={event => setMillions(event.target.value === 'M')}>
+        <option value="B">USD billions</option><option value="M">USD millions</option>
+      </select></label>
+      <a href="#quality">Filing provenance</a>
+    </div>
+    {result.data && shown.length ? <>
+      <DataTable rows={shown.map(metric => Object.fromEntries([
+        ['metric', metric], ...rows.map(row => [String(row[DATE]), metricValue(row, metric)]),
+      ]))} columns={[{ key: 'metric', label: growth ? 'Metric · YoY %' : commonSize ? 'Metric · % of ' + denominator.toLowerCase() : 'Metric · USD ' + (millions ? 'millions' : 'billions') },
+        ...rows.map(row => ({ key: String(row[DATE]), render: growth || commonSize ? percent : millions
+          ? (value: Row[string]) => typeof value === 'number' ? (value / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—'
+          : money }))]} />
+      <div className="controls"><label>Historical trend <select value={trend} onChange={event => setTrend(event.target.value)}><option value="">Select a line item</option>{shown.map(metric => <option key={metric}>{metric}</option>)}</select></label></div>
+      {trend && shown.includes(trend) && <Chart data={toYears([...rows].reverse().map(row => ({ ...row, [trend]: metricValue(row, trend) })))} keys={[trend]} x="Year" unit={growth || commonSize ? '%' : millions ? 'USD M' : 'USD B'} />}
+      <details><summary>Statement methodology</summary><p>YoY growth requires consecutive annual periods and a positive prior value. Common-size values use revenue or total assets for the same fiscal period. The source currency is USD. CSV exports retain source amounts.</p></details>
+    </> : <Status {...result} />}
+  </Panel>
+}
+
+function PeerComparison({ companies, selected, metric, dollars, comparePeriods = false }: { companies: Company[]; selected: string[]; metric: string; dollars: boolean; comparePeriods?: boolean }) {
+  const [descending, setDescending] = useState(true)
+  const [period, setPeriod] = useState('')
+  const [indexed, setIndexed] = useState(false)
+  const result = useApi<Row[]>(selected.length ? '/api/benchmark?years=10&tickers=' + selected.join(',') : null)
+  const latest = new Map<string, Row>()
+  const annual = new Map<string, Row>()
+  for (const row of result.data ?? []) {
+    const ticker = String(row.Ticker)
+    if ((!period || String(row[DATE]).slice(0, 4) === period) &&
+      (!latest.has(ticker) || String(row[DATE]) > String(latest.get(ticker)?.[DATE]))) latest.set(ticker, row)
+    if (!row[DATE]) continue
+    const year = String(row[DATE]).slice(0, 4)
+    const point = annual.get(year) ?? { Year: year }
+    point[ticker] = row[metric]
+    annual.set(year, point)
+  }
+  const years = [...annual.values()].sort((a, b) => String(a.Year).localeCompare(String(b.Year)))
+  const baseIndex = years.findIndex(row => selected.every(key => typeof row[key] === 'number' && Number(row[key]) > 0))
+  const indexedRows = baseIndex < 0 ? [] : years.slice(baseIndex).map(row => ({
+    Year: row.Year, ...Object.fromEntries(selected.map(key => [key, typeof row[key] === 'number' ? Number(row[key]) / Number(years[baseIndex][key]) * 100 : null])),
+  }))
+  const sorted = selected.map(ticker => latest.get(ticker) ?? { Ticker: ticker }).sort((a, b) => {
+    const x = a[metric], y = b[metric]
+    if (typeof x !== 'number') return typeof y === 'number' ? 1 : 0
+    if (typeof y !== 'number') return -1
+    return descending ? y - x : x - y
+  })
+  return <Panel title="Peer comparison" className="peer-ledger" action={<button onClick={() => setDescending(!descending)} aria-label="Toggle metric sort">Value {descending ? '↓' : '↑'}</button>}>
+    {!selected.length ? <Status empty="Select at least one peer." /> : result.data ? <>
+      {comparePeriods && <div className="controls">
+        <label>Fiscal comparison <select value={period} onChange={event => setPeriod(event.target.value)}><option value="">Latest reported</option>{[...years].reverse().map(row => <option key={row.Year} value={String(row.Year)}>{row.Year}</option>)}</select></label>
+        {dollars && <label><input type="checkbox" checked={indexed} onChange={event => setIndexed(event.target.checked)} /> Rebase to 100</label>}
+        {dollars && indexed && baseIndex >= 0 && <span className="muted">Base year {years[baseIndex].Year}</span>}
+      </div>}
+      <DataTable rows={sorted} columns={[
+        { key: 'Ticker', label: 'Company', render: value => String(value) + ' · ' + (companies.find(c => c.ticker === value)?.name ?? '') },
+        dateColumn, { key: metric, render: value => valueFor(value, metric, dollars) }, { key: 'Source', render: (value, row) => row.Availability ?? value },
+      ]} />
+      {dollars && indexed && baseIndex < 0 ? <Status empty="No shared fiscal closing year has a positive value for every selected company." />
+        : <Chart data={dollars && indexed ? indexedRows : years} keys={selected}
+          x="Year" unit={dollars && indexed ? 'index' : dollars ? 'USD B' : metric.includes('(%)') ? '%' : '×'} />}
+      <p className="note">Trend points are grouped by fiscal closing year. The table shows actual closing dates. User-selected issuers may operate in different industries and use different revenue definitions. Incompatible measures are N/A.</p>
+    </> : <Status {...result} />}
+  </Panel>
+}
+
+export function RatioPage({ ticker, peers }: { ticker: string; peers: PeerOptions }) {
+  const result = useApi<Ratios>(companyPath(ticker, 'ratios'))
+  const [metric, setMetric] = useState('Net Profit Margin (%)')
+  if (!result.data) return <Status {...result} />
+  const { definitions, history } = result.data
+  const category = Object.keys(definitions).find(group => metric in definitions[group])
+  const current = history.at(-1)?.[metric], previous = history.at(-2)?.[metric]
+  const change = typeof current === 'number' && typeof previous === 'number' ? current - previous : null
+  return <div className="stack ratios-workspace">
+    <Panel title="Ratio history" action={<DownloadLink href={reportPath(ticker, 'ratios')} />}>
+      <div className="ratio-categories" aria-label="Ratio categories">{Object.entries(definitions).map(([group, metrics]) =>
+        <button key={group} aria-pressed={category === group} onClick={() => setMetric(Object.keys(metrics)[0])}>{group}</button>)}</div>
+      <div className="controls"><label>Metric <select aria-label="Metric" value={metric} onChange={event => setMetric(event.target.value)}>
+        {Object.entries(definitions).map(([group, metrics]) => <optgroup key={group} label={group}>
+          {Object.keys(metrics).map(name => <option key={name}>{name}</option>)}</optgroup>)}
+      </select></label></div>
+      <p className="note">{Object.assign({}, ...Object.values(definitions))[metric]}</p>
+      {current == null && <p className="note">N/A when the source fields are missing or this measure is unsuitable for the issuer.</p>}
+      <dl className="forecast-readout ratio-readout">
+        <div><dt>Latest period</dt><dd>{valueFor(current, metric, false)}</dd></div>
+        <div><dt>Change from previous period</dt><dd>{change === null ? '—' : (change > 0 ? '+' : '') + number(change) + (metric.includes('(%)') ? ' pp' : '×')}</dd></div>
+      </dl>
+      <Chart data={toYears(history)} keys={[metric]} x="Year" unit={metric.includes('(%)') ? '%' : '×'} />
+      <DataTable rows={[...history].reverse()} columns={[dateColumn, { key: metric, render: value => valueFor(value, metric, false) }]} />
+    </Panel>
+    <PeerPicker peers={peers} />
+    <PeerComparison companies={peers.companies} selected={peers.selected.map(c => c.ticker)} metric={metric} dollars={false} />
+  </div>
+}
+
+type PeerOptions = {
+  companies: Company[]; selected: Company[]; limit: number
+  add: (company: Company) => void; toggle: (company: Company) => void
+}
+
+function PeerPicker({ peers }: { peers: PeerOptions }) {
+  const [query, setQuery] = useState('')
+  const search = useCompanySearch(query, true)
+  const full = peers.selected.length >= peers.limit
+  const options = (search.data ?? []).filter(candidate => peers.selected.every(peer => peer.cik !== candidate.cik))
+  function add(company: Company) {
+    peers.add(company)
+    setQuery('')
+  }
+  return <div className="controls">
+    {peers.companies.map(company => {
+      const selected = peers.selected.some(peer => peer.cik === company.cik)
+      return <label key={company.ticker}><input type="checkbox" checked={selected} disabled={!selected && full}
+        onChange={() => peers.toggle(company)} /> {company.ticker}</label>
+    })}
+    <form role="search" onSubmit={event => { event.preventDefault(); if (!full && options[0]) add(options[0]) }}>
+      <label>Add peer <input aria-label="Find a comparison company" value={query} maxLength={80}
+        onChange={event => setQuery(event.target.value)} /></label>
+    </form>
+    {full ? <span className="muted">Up to {peers.limit} issuers. Remove a peer to add another.</span>
+      : query.trim() && <div role="group" aria-label="Peer search results">
+        {options.map(company => <button key={company.ticker} onClick={() => add(company)}>{company.ticker} · {company.name}</button>)}
+        {!options.length && <Status {...search} loadingText="Searching the SEC directory…" empty="No matching new issuers." />}
+      </div>}
+  </div>
+}
+
+export function Benchmark({ peers }: { peers: PeerOptions }) {
+  const [metric, setMetric] = useState('Revenue')
+  const metrics = [...headline, 'Gross Margin (%)', 'Net Profit Margin (%)', 'Revenue Growth (%)', 'Current Ratio']
+  return <div className="stack benchmark-workspace">
+    <div className="controls panel">
+      <label>Comparison metric <select aria-label="Comparison metric" value={metric} onChange={event => setMetric(event.target.value)}>{metrics.map(key => <option key={key}>{key}</option>)}</select></label>
+      <PeerPicker peers={peers} />
+    </div>
+    <PeerComparison companies={peers.companies} selected={peers.selected.map(company => company.ticker)}
+      metric={metric} dollars={headline.includes(metric)} comparePeriods />
+  </div>
+}
+
+export function ForecastPage({ ticker }: { ticker: string }) {
+  const [horizon, setHorizon] = useState(3)
+  const [model, setModel] = useState('')
+  const history = useApi<Row[]>(companyPath(ticker, 'financials'))
+  const result = useApi<Forecast>(companyPath(ticker, 'forecast?horizon=' + horizon + (model ? '&model=' + encodeURIComponent(model) : '')))
+  const years = toYears(history.data ?? []).sort((a, b) => String(a.Year).localeCompare(String(b.Year)))
+  const points = years.map(row => ({ Year: String(row.Year), Actual: row.Revenue, Projected: null as Row[string] }))
+  if (points.length && result.data) points[points.length - 1].Projected = points[points.length - 1].Actual
+  for (const row of result.data?.forecasts ?? []) points.push({ Year: String(row['Fiscal Year']), Actual: null, Projected: row['Forecast Revenue'] })
+  const scores = [{ key: 'Model' }, { key: 'MAPE (%)', label: 'MAPE', render: percent },
+    { key: 'MAE', render: money }, { key: 'RMSE', render: money }, { key: 'Test Observations', label: 'Observations' }]
+  const evaluationModel = model || String(result.data?.forecasts[0]?.Model ?? '')
+  const evaluationRows = (result.data?.details ?? []).filter(row => row.Model === evaluationModel)
+  const selectedScore = result.data?.backtesting.find(row => row.Model === evaluationModel)
+  const holdoutScore = result.data?.holdout.find(row => row.Model === evaluationModel)
+  return <div className="stack">
+    <Panel title="Annual revenue forecast" action={<span className="muted">USD billions</span>}>
+      <div className="controls">
+        <label>Model <select aria-label="Model" value={model} onChange={event => setModel(event.target.value)}>
+          <option value="">Automatic selection</option>{['Linear Regression', 'CAGR', 'Average Growth', 'Naive'].map(name => <option key={name}>{name}</option>)}
+        </select></label>
+        <label>Horizon <select aria-label="Horizon" value={horizon} onChange={event => setHorizon(+event.target.value)}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} years</option>)}</select></label>
+      </div>
+      {evaluationModel && <dl className="forecast-readout">
+        <div><dt>{model ? 'Manual model' : 'Selected model'}</dt><dd>{evaluationModel}</dd></div>
+        <div><dt>Selection MAPE</dt><dd>{percent(selectedScore?.['MAPE (%)'])}</dd></div>
+        <div><dt>Holdout MAPE</dt><dd>{percent(holdoutScore?.['MAPE (%)'])}</dd></div>
+      </dl>}
+      {evaluationModel && !model && <p className="note">{typeof selectedScore?.['MAPE (%)'] === 'number'
+        ? 'Automatic selection ranks eligible models by one-year expanding-window MAPE.'
+        : 'Selection error is unavailable for this history.'}</p>}
+      {history.data && result.data
+        ? <Chart data={points} keys={['Actual', 'Projected']} x="Year" dashed={['Projected']} lastObserved={String(years.at(-1)?.Year ?? '')} />
+        : <div className="chart-placeholder forecast-placeholder">
+          <Status loading={!history.error && !result.error && (history.loading || result.loading)} error={history.error || result.error} />
+        </div>}
+      {result.data ? <DataTable rows={result.data.forecasts} columns={[
+        { key: 'Fiscal Year' }, { key: 'Forecast Revenue', render: money }, { key: 'Model' },
+      ]} /> : null}
+    </Panel>
+    {result.data && <>
+      <div className="split-grid forecast-evaluation">
+        <Panel title="Expanding-window model selection"><DataTable rows={result.data.backtesting} columns={scores} /></Panel>
+        <Panel title="Independent holdout"><DataTable rows={result.data.holdout} columns={scores} /></Panel>
+      </div>
+      <Panel title={'Historical actual vs. predicted · ' + evaluationModel}>
+        <Chart data={evaluationRows} keys={['Actual', 'Predicted']} x="Fiscal Year" dashed={['Predicted']} />
+        <DataTable rows={evaluationRows} columns={[
+          { key: 'Fiscal Year' }, { key: 'Actual', render: money }, { key: 'Predicted', render: money },
+          { key: 'Absolute Error', render: money }, { key: 'Sample' }, { key: 'Training Filed Through' },
+        ]} />
+      </Panel>
+      {evaluationRows.length > 1 && <Panel title="Observed one-year forecast errors">
+        <Chart data={evaluationRows} keys={['Absolute Error']} bars={['Absolute Error']} x="Fiscal Year" height={190} />
+      </Panel>}
+    </>}
+    <Panel title="Forecast methodology"><p className="note">Linear regression fits a time trend. CAGR extends start-to-end growth. Average growth extends the arithmetic mean of annual changes. The naive baseline carries forward the latest revenue. Automatic selection minimizes one-year selection MAPE. With sufficient history, the final annual observation is held out of selection.</p>
+      <p className="note">The independent holdout tests a single one-year prediction when eligible. No calibrated prediction intervals are available.</p>
+      {result.data && <p className="note">{result.data.point_in_time
+        ? 'Historical folds use revenue facts available by the prior annual filing date. Realized values use the target year’s first available annual filing.'
+        : 'This evaluation uses retrospective values. Filing vintages are unavailable and restatements may affect the results.'}</p>}
+    </Panel>
+  </div>
+}
+
+export function ScenarioPage({ ticker }: { ticker: string }) {
+  const [horizon, setHorizon] = useState(3)
+  const [scenario, setScenario] = useState('Base Case')
+  const [custom, setCustom] = useState('growth=8&profit_margin=20&fcf_margin=15')
+  const isCustom = scenario === 'Custom'
+  const presets = useApi<Row[]>(companyPath(ticker, 'scenarios?horizon=' + horizon))
+  const customResult = useApi<Row[]>(isCustom ? companyPath(ticker, 'scenarios?horizon=' + horizon + '&' + custom) : null)
+  const result = isCustom ? customResult : presets
+  function apply(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const values = new FormData(event.currentTarget)
+    setCustom(new URLSearchParams(Array.from(values, ([key, value]) => [key, String(value)])).toString())
+  }
+  const rows = result.data?.filter(row => row.Scenario === scenario) ?? []
+  const comparison = new Map<string, Row>()
+  const scenarios = [...(presets.data ?? []), ...(customResult.data ?? [])]
+  for (const row of scenarios) {
+    const year = String(row['Fiscal Year'])
+    const point = comparison.get(year) ?? { 'Fiscal Year': year }
+    point[String(row.Scenario)] = row.Revenue
+    comparison.set(year, point)
+  }
+  const firstYear = [...comparison.keys()].sort()[0]
+  const finalYear = [...comparison.keys()].sort().at(-1)
+  const finalRows = scenarios.filter(row => String(row['Fiscal Year']) === finalYear)
+  const baseRevenue = finalRows.find(row => row.Scenario === 'Base Case')?.Revenue
+  return <div className="stack"><Panel title="Scenario assumptions">
+    <div className="controls">
+      {['Pessimistic', 'Base Case', 'Optimistic', 'Custom'].map(name => <button key={name} aria-pressed={name === scenario} onClick={() => setScenario(name)}>{name}</button>)}
+      <label>Horizon <select aria-label="Horizon" value={horizon} onChange={event => setHorizon(+event.target.value)}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} years</option>)}</select></label>
+    </div>
+    {isCustom && <form className="controls assumptions" onSubmit={apply}>
+      {[['growth', 'Revenue growth (%)', 200], ['profit_margin', 'Net profit margin (%)', 100], ['fcf_margin', 'Free cash flow margin (%)', 100]].map(([key, name, max]) =>
+        <label key={key}>{name} <input type="number" name={String(key)} min={-100} max={max} step="any" required defaultValue={new URLSearchParams(custom).get(String(key)) ?? ''} /></label>)}
+      <button type="submit">Apply assumptions</button>
+    </form>}
+    <h3 className="subhead">First-year assumptions {firstYear}</h3>
+    <DataTable rows={scenarios.filter(row => String(row['Fiscal Year']) === firstYear)} columns={[
+      { key: 'Scenario' }, ...['Revenue Growth (%)', 'Net Profit Margin (%)', 'Free Cash Flow Margin (%)'].map(key => ({ key, render: percent })),
+    ]} />
+    <p className="note">Preset revenue growth can vary by year. The annual projections below show the selected assumptions. Scenario labels carry no probability estimates.</p>
+    {result.data ? <>
+      <div className="split-grid scenario-charts">
+        <div><h3>Revenue by scenario</h3><Chart data={[...comparison.values()]} keys={['Pessimistic', 'Base Case', 'Optimistic', 'Custom']} x="Fiscal Year" dashed={['Custom']} /></div>
+        <div><h3>{scenario} earnings and cash flow</h3><Chart data={rows} keys={['Net Income', 'Free Cash Flow']} x="Fiscal Year" zero /></div>
+      </div>
+      <h3 className="subhead">Final-year comparison {finalYear}</h3>
+      <DataTable rows={finalRows} columns={[
+        { key: 'Scenario' }, { key: 'Revenue', render: money }, { key: 'Net Income', render: money }, { key: 'Free Cash Flow', render: money },
+        { key: 'Revenue delta', label: 'Revenue vs. base', render: (_, row) => money(typeof row.Revenue === 'number' && typeof baseRevenue === 'number' ? row.Revenue - baseRevenue : null) },
+      ]} />
+      <h3 className="subhead">{scenario} annual projections</h3>
+      <DataTable rows={rows} columns={[{ key: 'Fiscal Year' }, ...['Revenue', 'Net Income', 'Free Cash Flow'].map(key => ({ key, render: money })),
+        ...['Revenue Growth (%)', 'Net Profit Margin (%)', 'Free Cash Flow Margin (%)'].map(key => ({ key, render: percent }))]} />
+    </> : <Status {...result} />}
+  </Panel></div>
+}
+
+export function DataQuality({ ticker }: { ticker: string }) {
+  const result = useApi<Quality>(companyPath(ticker, 'validation'))
+  const data = result.data
+  if (!data) return <Status {...result} />
+  return <div className="content-grid quality-workspace">
+    <Panel title="Statement data coverage">
+      <dl className="metrics">
+        <div><dt>Financial source</dt><dd>{data.source_mode === 'snapshot' ? data.source_origin : <a href={data.source_url}>{data.source_origin}</a>}</dd></div>
+        <div><dt>Served from</dt><dd>{data.source}</dd></div>
+        <div><dt>Statement field coverage</dt><dd>{percent(data.completeness)} over {data.periods} fiscal periods</dd></div>
+        <div><dt>Missing statement values</dt><dd>{data.missing_values}</dd></div>
+        <div><dt>Accounting equation</dt><dd>{data.accounting_checks_passed} pass · {data.accounting_checks_failed} fail · {data.accounting_checks_unknown} unavailable</dd></div>
+        <div><dt>Independent verification</dt><dd>{data.has_archived_reconciliation ? "Archived extraction only" : "No independent reconciliation"}</dd></div>
+      </dl>
+      {data.fetched_at && <p className="note">SEC retrieval time {data.fetched_at}</p>}
+      {data.predecessor && <p className="note">Annual figures in this view are from {data.predecessor.name}
+        {' '}before the {data.predecessor.effective} succession. <a href={data.predecessor.filing_url}>SEC succession filing</a></p>}
+      <div className="controls">
+        {data.has_archived_reconciliation && <DownloadLink href={companyPath(ticker, 'reconciliation.csv')}>Archived reconciliation</DownloadLink>}
+        {data.has_archived_reconciliation && <span className="muted">{data.archived_reconciliation.matched} matched · {data.archived_reconciliation.differences} differences · {data.archived_reconciliation.missing_baseline} missing baseline</span>}
+      </div>
+      <p className="note">{data.coverage === "partial" ? "Partially supported. " : "Extracted. "}Coverage measures the presence of statement values. Financial accuracy requires separate filing checks.</p>
+      {data.captured_reconciliation && <>
+        <h3 className="subhead">Captured filing comparisons</h3>
+        <dl className="metrics">
+          <div><dt>Reported-line matches</dt><dd>{data.captured_reconciliation.reported_matches}</dd></div>
+          <div><dt>Matches to summed filing lines</dt><dd>{data.captured_reconciliation.derived_matches}</dd></div>
+          <div><dt>Discrepancies</dt><dd>{data.captured_reconciliation.differences.length}</dd></div>
+          <div><dt>Missing extraction baselines</dt><dd>{data.captured_reconciliation.missing_baseline}</dd></div>
+        </dl>
+        {data.captured_reconciliation.differences.map(row => <p className="note" key={String(row.period_end) + row.metric}>
+          {row.period_end} · {row.metric}. Extraction {money(row.extracted_usd)}, filing {money(row.official_usd)}. Difference {number(row.absolute_difference_usd == null ? null : Number(row.absolute_difference_usd) / 1e6, 0)} million USD. <a href={String(row.filing_url)}>Filing</a>
+          {ticker === 'META' && row.period_end === '2022-12-31' && ' The extraction equals net purchases after $245 million in proceeds. The filing baseline uses gross purchases.'}
+        </p>)}
+      </>}
+    </Panel>
+    <Panel title="Fiscal periods and XBRL provenance" className="filing-panel">
+      {data.period_details.map(period => <details key={period.date}>
+        <summary>{period.date} · Equation {period.equation.toLowerCase()} · {period.missing.length} missing</summary>
+        {!!period.missing.length && <p>Missing fields include {period.missing.join(', ')}.</p>}
+        <DataTable rows={Object.entries(period.provenance).map(([metric, fact]) => ({
+          metric, source: fact.derived ? fact.formula : fact.tag || 'Reported statement value', url: fact.filing_url, filed: fact.filed, start: fact.start, accession: fact.accession,
+        }))} columns={[{ key: 'metric', label: 'Metric' }, { key: 'source', label: 'SEC tag or derivation' },
+          { key: 'start', label: 'Period start' }, { key: 'filed', label: 'Filed' },
+          { key: 'accession', label: 'Filing', render: (value, row) => row.url ? <a href={String(row.url)}>Annual filing</a> : value ? <a href={'https://www.sec.gov/Archives/edgar/data/' + Number(data.cik) + '/' + String(value).replaceAll('-', '') + '/' + value + '-index.html'}>{value}</a> : '—' }]} />
+      </details>)}
+    </Panel>
+    <Panel title="Methodology and limitations">
+      <ul className="method">
+        <li>Annual USD values use actual fiscal closing dates and come from SEC Company Facts or archived annual statements. Historical tables can reflect later restatements.</li>
+        <li>Gross profit and total liabilities can be derived from available statement fields. Free cash flow is operating cash flow minus cash capital expenditures.</li>
+        <li>Accounting checks require independently reported assets, liabilities and equity, with a 0.1% tolerance relative to assets.</li>
+        <li>Forecasts use up to ten consecutive years. Filing-date cutoffs constrain expanding-window tests when fact history is available.</li>
+        <li>Peer fiscal calendars and capex treatment can differ. Offline filing snapshots contain ten revenue periods. Coverage of other statement fields varies by period.</li>
+      </ul>
+    </Panel>
+  </div>
+}

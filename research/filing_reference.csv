@@ -1,0 +1,369 @@
+ticker,period_end,metric,value_usd,filing_url,filed,basis
+AAPL,2026-09-26,Revenue,478834000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2026-09-26,Net Income,132175000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2026-09-26,Operating Income,158063000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2026-09-26,Total Assets,404548000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2026-09-26,Total Liabilities,292455000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2026-09-26,Shareholder Equity,112093000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2026-09-26,Operating Cash Flow,145097000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2026-09-26,Capital Expenditures,9041000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2026-09-26,Cost of Revenue,245232000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2026-09-26,Current Assets,173857000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2026-09-26,Current Liabilities,169915000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2025-09-27,Revenue,416161000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2025-09-27,Net Income,112010000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2025-09-27,Operating Income,133050000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2025-09-27,Total Assets,359241000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2025-09-27,Total Liabilities,285508000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2025-09-27,Shareholder Equity,73733000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2025-09-27,Operating Cash Flow,111482000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2025-09-27,Capital Expenditures,12715000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2025-09-27,Cost of Revenue,220960000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2025-09-27,Current Assets,147957000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2025-09-27,Current Liabilities,165631000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2024-09-28,Revenue,391035000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2024-09-28,Net Income,93736000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2024-09-28,Operating Income,123216000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2024-09-28,Operating Cash Flow,118254000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2024-09-28,Capital Expenditures,9447000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+AAPL,2024-09-28,Cost of Revenue,210352000000,https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm,2026-11-03,reported
+MSFT,2026-06-30,Revenue,331839000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2026-06-30,Net Income,133749000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2026-06-30,Operating Income,155237000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2026-06-30,Total Assets,758376000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2026-06-30,Total Liabilities,315989000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2026-06-30,Shareholder Equity,442387000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2026-06-30,Operating Cash Flow,182935000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2026-06-30,Capital Expenditures,115948000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2026-06-30,Cost of Revenue,106374000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2026-06-30,Current Assets,207710000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2026-06-30,Current Liabilities,168825000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2025-06-30,Revenue,281724000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2025-06-30,Net Income,101832000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2025-06-30,Operating Income,128528000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2025-06-30,Total Assets,619003000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2025-06-30,Total Liabilities,275524000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2025-06-30,Shareholder Equity,343479000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2025-06-30,Operating Cash Flow,136162000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2025-06-30,Capital Expenditures,64551000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2025-06-30,Cost of Revenue,87831000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2025-06-30,Current Assets,191131000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2025-06-30,Current Liabilities,141218000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2024-06-30,Revenue,245122000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2024-06-30,Net Income,88136000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2024-06-30,Operating Income,109433000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2024-06-30,Operating Cash Flow,118548000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2024-06-30,Capital Expenditures,44477000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+MSFT,2024-06-30,Cost of Revenue,74114000000,https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm,2026-07-29,reported
+GOOGL,2025-12-31,Revenue,402836000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2025-12-31,Net Income,132170000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2025-12-31,Operating Income,129039000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2025-12-31,Total Assets,595281000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2025-12-31,Total Liabilities,180016000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2025-12-31,Shareholder Equity,415265000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2025-12-31,Operating Cash Flow,164713000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2025-12-31,Capital Expenditures,91447000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2025-12-31,Cost of Revenue,162535000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2025-12-31,Current Assets,206038000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2025-12-31,Current Liabilities,102745000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2024-12-31,Revenue,350018000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2024-12-31,Net Income,100118000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2024-12-31,Operating Income,112390000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2024-12-31,Total Assets,450256000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2024-12-31,Total Liabilities,125172000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2024-12-31,Shareholder Equity,325084000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2024-12-31,Operating Cash Flow,125299000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2024-12-31,Capital Expenditures,52535000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2024-12-31,Cost of Revenue,146306000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2024-12-31,Current Assets,163711000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2024-12-31,Current Liabilities,89122000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2023-12-31,Revenue,307394000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2023-12-31,Net Income,73795000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2023-12-31,Operating Income,84293000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2023-12-31,Operating Cash Flow,101746000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2023-12-31,Capital Expenditures,32251000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+GOOGL,2023-12-31,Cost of Revenue,133332000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm,2026-02-05,reported
+AMZN,2025-12-31,Revenue,716924000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2025-12-31,Net Income,77670000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2025-12-31,Operating Income,79975000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2025-12-31,Total Assets,818042000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2025-12-31,Total Liabilities,406977000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,sum of four liability lines
+AMZN,2025-12-31,Shareholder Equity,411065000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2025-12-31,Operating Cash Flow,139514000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2025-12-31,Capital Expenditures,131819000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2025-12-31,Cost of Revenue,356414000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2025-12-31,Current Assets,229083000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2025-12-31,Current Liabilities,218005000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2024-12-31,Revenue,637959000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2024-12-31,Net Income,59248000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2024-12-31,Operating Income,68593000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2024-12-31,Total Assets,624894000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2024-12-31,Total Liabilities,338924000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,sum of four liability lines
+AMZN,2024-12-31,Shareholder Equity,285970000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2024-12-31,Operating Cash Flow,115877000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2024-12-31,Capital Expenditures,82999000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2024-12-31,Cost of Revenue,326288000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2024-12-31,Current Assets,190867000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2024-12-31,Current Liabilities,179431000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2023-12-31,Revenue,574785000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2023-12-31,Net Income,30425000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2023-12-31,Operating Income,36852000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2023-12-31,Operating Cash Flow,84946000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2023-12-31,Capital Expenditures,52729000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+AMZN,2023-12-31,Cost of Revenue,304739000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm,2026-02-06,reported
+META,2025-12-31,Revenue,200966000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2025-12-31,Net Income,60458000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2025-12-31,Operating Income,83276000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2025-12-31,Total Assets,366021000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2025-12-31,Total Liabilities,148778000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2025-12-31,Shareholder Equity,217243000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2025-12-31,Operating Cash Flow,115800000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2025-12-31,Capital Expenditures,69691000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2025-12-31,Cost of Revenue,36175000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2025-12-31,Current Assets,108722000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2025-12-31,Current Liabilities,41836000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2024-12-31,Revenue,164501000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2024-12-31,Net Income,62360000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2024-12-31,Operating Income,69380000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2024-12-31,Total Assets,276054000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2024-12-31,Total Liabilities,93417000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2024-12-31,Shareholder Equity,182637000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2024-12-31,Operating Cash Flow,91328000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2024-12-31,Capital Expenditures,37256000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2024-12-31,Cost of Revenue,30161000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2024-12-31,Current Assets,100045000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2024-12-31,Current Liabilities,33596000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2023-12-31,Revenue,134902000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2023-12-31,Net Income,39098000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2023-12-31,Operating Income,46751000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2023-12-31,Operating Cash Flow,71113000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2023-12-31,Capital Expenditures,27045000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+META,2023-12-31,Cost of Revenue,25959000000,https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm,2026-01-29,reported
+MSFT,2017-06-30,Revenue,96571000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2018-06-30,Revenue,110360000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2019-06-30,Revenue,125843000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2020-06-30,Revenue,143015000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2021-06-30,Revenue,168088000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2022-06-30,Revenue,198270000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2023-06-30,Revenue,211915000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+GOOGL,2016-12-31,Revenue,90272000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204419000004/goog10-kq42018.htm,2019-02-05,reported
+GOOGL,2017-12-31,Revenue,110855000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2018-12-31,Revenue,136819000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2019-12-31,Revenue,161857000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2020-12-31,Revenue,182527000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2021-12-31,Revenue,257637000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2022-12-31,Revenue,282836000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+AMZN,2016-12-31,Revenue,135987000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872419000004/amzn-20181231x10k.htm,2019-02-01,reported
+AMZN,2017-12-31,Revenue,177866000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2018-12-31,Revenue,232887000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2019-12-31,Revenue,280522000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2020-12-31,Revenue,386064000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2021-12-31,Revenue,469822000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2022-12-31,Revenue,513983000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+META,2016-12-31,Revenue,27638000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680119000009/fb-12312018x10k.htm,2019-01-31,reported
+META,2017-12-31,Revenue,40653000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2018-12-31,Revenue,55838000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2019-12-31,Revenue,70697000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2020-12-31,Revenue,85965000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2021-12-31,Revenue,117929000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2022-12-31,Revenue,116609000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+MSFT,2021-06-30,Net Income,61271000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2021-06-30,Operating Income,69916000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2021-06-30,Operating Cash Flow,76740000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2021-06-30,Capital Expenditures,20622000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2021-06-30,Cost of Revenue,52232000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2022-06-30,Net Income,72738000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2022-06-30,Operating Income,83383000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2022-06-30,Total Assets,364840000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2022-06-30,Total Liabilities,198298000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2022-06-30,Shareholder Equity,166542000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2022-06-30,Operating Cash Flow,89035000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2022-06-30,Capital Expenditures,23886000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2022-06-30,Cost of Revenue,62650000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2022-06-30,Current Assets,169684000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2022-06-30,Current Liabilities,95082000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2023-06-30,Net Income,72361000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2023-06-30,Operating Income,88523000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2023-06-30,Total Assets,411976000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2023-06-30,Total Liabilities,205753000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2023-06-30,Shareholder Equity,206223000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2023-06-30,Operating Cash Flow,87582000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2023-06-30,Capital Expenditures,28107000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2023-06-30,Cost of Revenue,65863000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2023-06-30,Current Assets,184257000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+MSFT,2023-06-30,Current Liabilities,104149000000,https://www.sec.gov/Archives/edgar/data/789019/000095017023035122/msft-20230630.htm,2023-07-27,reported
+GOOGL,2020-12-31,Net Income,40269000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2020-12-31,Operating Income,41224000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2020-12-31,Operating Cash Flow,65124000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2020-12-31,Capital Expenditures,22281000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2020-12-31,Cost of Revenue,84732000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2021-12-31,Net Income,76033000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2021-12-31,Operating Income,78714000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2021-12-31,Total Assets,359268000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2021-12-31,Total Liabilities,107633000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2021-12-31,Shareholder Equity,251635000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2021-12-31,Operating Cash Flow,91652000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2021-12-31,Capital Expenditures,24640000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2021-12-31,Cost of Revenue,110939000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2021-12-31,Current Assets,188143000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2021-12-31,Current Liabilities,64254000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2022-12-31,Net Income,59972000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2022-12-31,Operating Income,74842000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2022-12-31,Total Assets,365264000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2022-12-31,Total Liabilities,109120000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2022-12-31,Shareholder Equity,256144000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2022-12-31,Operating Cash Flow,91495000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2022-12-31,Capital Expenditures,31485000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2022-12-31,Cost of Revenue,126203000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2022-12-31,Current Assets,164795000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+GOOGL,2022-12-31,Current Liabilities,69300000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204423000016/goog-20221231.htm,2023-02-03,reported
+AMZN,2020-12-31,Net Income,21331000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2020-12-31,Operating Income,22899000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2020-12-31,Operating Cash Flow,66064000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2020-12-31,Capital Expenditures,40140000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2020-12-31,Cost of Revenue,233307000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2021-12-31,Net Income,33364000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2021-12-31,Operating Income,24879000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2021-12-31,Total Assets,420549000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2021-12-31,Total Liabilities,282304000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,sum of four liability lines
+AMZN,2021-12-31,Shareholder Equity,138245000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2021-12-31,Operating Cash Flow,46327000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2021-12-31,Capital Expenditures,61053000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2021-12-31,Cost of Revenue,272344000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2021-12-31,Current Assets,161580000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2021-12-31,Current Liabilities,142266000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2022-12-31,Net Income,-2722000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2022-12-31,Operating Income,12248000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2022-12-31,Total Assets,462675000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2022-12-31,Total Liabilities,316632000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,sum of four liability lines
+AMZN,2022-12-31,Shareholder Equity,146043000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2022-12-31,Operating Cash Flow,46752000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2022-12-31,Capital Expenditures,63645000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2022-12-31,Cost of Revenue,288831000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2022-12-31,Current Assets,146791000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+AMZN,2022-12-31,Current Liabilities,155393000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872423000004/amzn-20221231.htm,2023-02-03,reported
+META,2020-12-31,Net Income,29146000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2020-12-31,Operating Income,32671000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2020-12-31,Operating Cash Flow,38747000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2020-12-31,Capital Expenditures,15163000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2020-12-31,Cost of Revenue,16692000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2021-12-31,Net Income,39370000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2021-12-31,Operating Income,46753000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2021-12-31,Total Assets,165987000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2021-12-31,Total Liabilities,41108000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2021-12-31,Shareholder Equity,124879000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2021-12-31,Operating Cash Flow,57683000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2021-12-31,Capital Expenditures,18690000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2021-12-31,Cost of Revenue,22649000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2021-12-31,Current Assets,66666000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2021-12-31,Current Liabilities,21135000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2022-12-31,Net Income,23200000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2022-12-31,Operating Income,28944000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2022-12-31,Total Assets,185727000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2022-12-31,Total Liabilities,60014000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2022-12-31,Shareholder Equity,125713000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2022-12-31,Operating Cash Flow,50475000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2022-12-31,Capital Expenditures,31431000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2022-12-31,Cost of Revenue,25249000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2022-12-31,Current Assets,59549000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+META,2022-12-31,Current Liabilities,27026000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680123000013/meta-20221231.htm,2023-02-02,reported
+MSFT,2017-06-30,Net Income,25489000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2017-06-30,Operating Income,29025000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2017-06-30,Total Assets,250312000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2018-06-30,Net Income,16571000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2018-06-30,Operating Income,35058000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2018-06-30,Operating Cash Flow,43884000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2018-06-30,Capital Expenditures,11632000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2018-06-30,Cost of Revenue,38353000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2019-06-30,Net Income,39240000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2019-06-30,Operating Income,42959000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2019-06-30,Total Assets,286556000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2019-06-30,Total Liabilities,184226000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2019-06-30,Shareholder Equity,102330000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2019-06-30,Operating Cash Flow,52185000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2019-06-30,Capital Expenditures,13925000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2019-06-30,Cost of Revenue,42910000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2019-06-30,Current Assets,175552000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2019-06-30,Current Liabilities,69420000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2020-06-30,Net Income,44281000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2020-06-30,Operating Income,52959000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2020-06-30,Total Assets,301311000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2020-06-30,Total Liabilities,183007000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2020-06-30,Shareholder Equity,118304000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2020-06-30,Operating Cash Flow,60675000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2020-06-30,Capital Expenditures,15441000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2020-06-30,Cost of Revenue,46078000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2020-06-30,Current Assets,181915000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+MSFT,2020-06-30,Current Liabilities,72310000000,https://www.sec.gov/Archives/edgar/data/789019/000156459020034944/msft-10k_20200630.htm,2020-07-30,reported
+GOOGL,2017-12-31,Net Income,12662000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2017-12-31,Operating Income,26178000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2017-12-31,Operating Cash Flow,37091000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2017-12-31,Capital Expenditures,13184000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2017-12-31,Cost of Revenue,45583000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2018-12-31,Net Income,30736000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2018-12-31,Operating Income,27524000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2018-12-31,Total Assets,232792000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2018-12-31,Total Liabilities,55164000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2018-12-31,Shareholder Equity,177628000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2018-12-31,Operating Cash Flow,47971000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2018-12-31,Capital Expenditures,25139000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2018-12-31,Cost of Revenue,59549000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2018-12-31,Current Assets,135676000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2018-12-31,Current Liabilities,34620000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2019-12-31,Net Income,34343000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2019-12-31,Operating Income,34231000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2019-12-31,Total Assets,275909000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2019-12-31,Total Liabilities,74467000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2019-12-31,Shareholder Equity,201442000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2019-12-31,Operating Cash Flow,54520000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2019-12-31,Capital Expenditures,23548000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2019-12-31,Cost of Revenue,71896000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2019-12-31,Current Assets,152578000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+GOOGL,2019-12-31,Current Liabilities,45221000000,https://www.sec.gov/Archives/edgar/data/1652044/000165204420000008/goog10-k2019.htm,2020-02-04,reported
+AMZN,2017-12-31,Net Income,3033000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2017-12-31,Operating Income,4106000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2017-12-31,Operating Cash Flow,18365000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2017-12-31,Capital Expenditures,11955000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2017-12-31,Cost of Revenue,111934000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2018-12-31,Net Income,10073000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2018-12-31,Operating Income,12421000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2018-12-31,Total Assets,162648000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2018-12-31,Total Liabilities,119099000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,sum of four liability lines
+AMZN,2018-12-31,Shareholder Equity,43549000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2018-12-31,Operating Cash Flow,30723000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2018-12-31,Capital Expenditures,13427000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2018-12-31,Cost of Revenue,139156000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2018-12-31,Current Assets,75101000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2018-12-31,Current Liabilities,68391000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2019-12-31,Net Income,11588000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2019-12-31,Operating Income,14541000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2019-12-31,Total Assets,225248000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2019-12-31,Total Liabilities,163188000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,sum of four liability lines
+AMZN,2019-12-31,Shareholder Equity,62060000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2019-12-31,Operating Cash Flow,38514000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2019-12-31,Capital Expenditures,16861000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2019-12-31,Cost of Revenue,165536000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2019-12-31,Current Assets,96334000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+AMZN,2019-12-31,Current Liabilities,87812000000,https://www.sec.gov/Archives/edgar/data/1018724/000101872420000004/amzn-20191231x10k.htm,2020-01-31,reported
+META,2017-12-31,Net Income,15934000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2017-12-31,Operating Income,20203000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2017-12-31,Operating Cash Flow,24216000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2017-12-31,Cost of Revenue,5454000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2018-12-31,Net Income,22112000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2018-12-31,Operating Income,24913000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2018-12-31,Total Assets,97334000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2018-12-31,Total Liabilities,13207000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2018-12-31,Shareholder Equity,84127000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2018-12-31,Operating Cash Flow,29274000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2018-12-31,Cost of Revenue,9355000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2018-12-31,Current Assets,50480000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2018-12-31,Current Liabilities,7017000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2019-12-31,Net Income,18485000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2019-12-31,Operating Income,23986000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2019-12-31,Total Assets,133376000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2019-12-31,Total Liabilities,32322000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2019-12-31,Shareholder Equity,101054000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2019-12-31,Operating Cash Flow,36314000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2019-12-31,Cost of Revenue,12770000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2019-12-31,Current Assets,66225000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported
+META,2019-12-31,Current Liabilities,15053000000,https://www.sec.gov/Archives/edgar/data/1326801/000132680120000013/fb-12312019x10k.htm,2020-01-30,reported

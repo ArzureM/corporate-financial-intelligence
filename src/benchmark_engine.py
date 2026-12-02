@@ -1,0 +1,91 @@
+
+import time
+import pandas as pd
+
+from src.sec_client import SECClient
+from src.financial_processor import FinancialProcessor, UnsupportedFinancials
+from src.ratio_engine import RatioEngine
+
+
+class BenchmarkEngine:
+
+    COMPANIES = {
+        "AAPL": "0000320193",
+        "MSFT": "0000789019",
+        "GOOGL": "0001652044",
+        "AMZN": "0001018724",
+        "META": "0001326801"
+    }
+
+    def __init__(self):
+        self.client = SECClient()
+        self.results = {}
+
+    def analyze_company(self, ticker, cik):
+
+        return self.process_company(ticker, self.client.get_company_facts(cik))
+
+    @staticmethod
+    def process_company(ticker, data):
+        processor = FinancialProcessor(data)
+        financials = processor.build_financial_table()
+
+        if financials.empty:
+            raise UnsupportedFinancials("No eligible annual US GAAP statements in USD were found.")
+
+        ratios = RatioEngine(financials).calculate_ratios()
+
+        if processor.profile != "general":
+            suppressed = ["Current Ratio", "Asset Turnover", "Liabilities to Equity",
+                          "Operating Cash Flow Margin (%)", "Cash Conversion Ratio",
+                          "Free Cash Flow Margin (%)", "Capital Expenditure Ratio (%)"]
+            if processor.profile in ("bank", "insurance"):
+                suppressed += ["Gross Margin (%)", "Operating Margin (%)"]
+            for metric in suppressed:
+                ratios[metric] = float("nan")
+            financials["Free Cash Flow"] = float("nan")
+            for period in financials.attrs["provenance"].values():
+                period.pop("Free Cash Flow", None)
+        combined = financials.join(ratios)
+        combined.attrs = financials.attrs.copy()
+
+        combined["Company"] = data["entityName"]
+        combined["Ticker"] = ticker
+
+        return combined
+
+    def run_benchmark(self):
+
+        for ticker, cik in self.COMPANIES.items():
+
+            print(f"Analyzing {ticker}...")
+
+            try:
+                self.results[ticker] = (
+                    self.analyze_company(ticker, cik)
+                )
+
+                print(f"{ticker}: Successful")
+
+            except Exception as error:
+                print(f"{ticker}: Failed - {error}")
+
+            time.sleep(0.5)
+
+        return self.results
+
+    def latest_comparison(self):
+
+        rows = []
+
+        for ticker, data in self.results.items():
+
+            latest = data.iloc[-1].copy()
+            latest["Fiscal Period End"] = data.index[-1]
+
+            rows.append(latest)
+
+        if not rows:
+            return pd.DataFrame()
+
+        return pd.DataFrame(rows).set_index("Ticker")

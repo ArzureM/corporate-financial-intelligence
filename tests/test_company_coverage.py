@@ -41,6 +41,24 @@ def test_five_bundled_issuers_survive_sec_outage_and_empty_cache(monkeypatch, tm
     assert not (tmp_path / "facts").exists()
 
 
+def test_preferred_snapshots_skip_live_sec_only_for_bundled_issuers(monkeypatch, tmp_path):
+    monkeypatch.setenv("CFI_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("CFI_PREFER_SNAPSHOTS", "1")
+    monkeypatch.setenv("SEC_USER_AGENT", "Fixture team public@example.invalid")
+    monkeypatch.setattr(data, "_cache", {})
+    calls = []
+
+    def fetch(_, cik):
+        calls.append(cik)
+        return facts(int(cik))
+
+    monkeypatch.setattr(SECClient, "get_company_facts", fetch)
+    assert data.get_company("AAPL").attrs["source_mode"] == "snapshot"
+    assert calls == []
+    assert data.get_company("AMD").attrs["source_mode"] == "live"
+    assert calls == ["0000002488"]
+
+
 def facts(cik, profile="general", years=5, currency="USD"):
     tags = {}
 

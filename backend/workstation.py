@@ -30,7 +30,7 @@ if PUBLIC:
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins(PUBLIC),
-    allow_methods=["GET"], allow_headers=[],
+    allow_methods=["GET"], allow_headers=[], expose_headers=["Retry-After"],
 )
 DATE = "Fiscal Period End"
 STATEMENTS = {
@@ -164,7 +164,8 @@ def company_identity(ticker: str):
 def overview(ticker: str):
     frame = get_company(ticker)
     growth = statements_frame(frame, None, 1).filter(like=" YoY (%)")
-    return {**records(dated(frame.tail(1).join(growth)))[0], "Source": frame.attrs.get("source"),
+    return {**records(dated(frame.tail(1).join(growth)))[0], "Directory Name": resolve(ticker).name,
+            "Source": frame.attrs.get("source"),
             "Source Origin": frame.attrs.get("source_origin"), "Source Mode": frame.attrs.get("source_mode"),
             "Fetched At": frame.attrs.get("fetched_at"),
             "CIK": frame.attrs.get("cik"), "Industry Profile": frame.attrs.get("industry_profile", "general")}

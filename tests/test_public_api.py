@@ -70,6 +70,15 @@ def test_public_concurrency_and_internal_error(monkeypatch):
                 assert (await pending).status_code == 200
             response = await client.get("/api/failure")
             assert response.status_code == 500 and "private diagnostic" not in response.text
+            release.clear()
+            entered.clear()
+            disconnected = asyncio.create_task(client.get("/api/slow"))
+            await asyncio.wait_for(entered.wait(), timeout=2)
+            disconnected.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await disconnected
+            release.set()
+            assert (await client.get("/api/slow")).status_code == 200
 
     asyncio.run(run())
 

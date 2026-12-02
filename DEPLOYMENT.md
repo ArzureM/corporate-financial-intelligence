@@ -26,6 +26,7 @@ In Render choose **New → Blueprint**, connect the approved repository branch, 
 | `CFI_CORS_ORIGINS` | The exact Vercel HTTPS origin, without a trailing slash |
 | `SEC_USER_AGENT` | Optional. Leave unset for a five-company offline demo, or set it in the Render dashboard for live access using an approved public contact. |
 | `CFI_ALLOW_SNAPSHOTS` / `CFI_ALLOW_CAPTURES` | `1` / `0` |
+| `CFI_PREFER_SNAPSHOTS` | `1`. For the five bundled issuers, a fresh retained SEC record still wins. On a cache miss, use the bundled data before attempting live SEC retrieval. |
 | `CFI_CACHE_DIR` | `/tmp/cfie-cache` |
 | `CFI_CACHE_TTL` / `CFI_FACTS_CACHE_MIB` / `CFI_MEMORY_CACHE_ENTRIES` | `10800` seconds / `64` MiB / `24` entries |
 | `CFI_MAX_PEERS` / `CFI_PEER_WORKERS` / `CFI_SEC_CONCURRENCY` | `5` / `1` / `1` |
@@ -35,6 +36,8 @@ In Render choose **New → Blueprint**, connect the approved repository branch, 
 In Vercel create a **Hobby** project with the [shared frontend settings](#vercel-frontend-for-both-options). Set production `VITE_API_BASE_URL` to the free Render service's HTTPS origin. Then set Render's `CFI_CORS_ORIGINS` to the final Hobby project's HTTPS origin.
 
 Render Free can spin down after 15 idle minutes and take about a minute to wake. The hosted frontend allows up to 80 seconds for the request and offers an overview retry if the service is still unavailable. The runtime cache is disposable. After sleep, restart or redeploy, an uncached live company has to be fetched again. AAPL, MSFT, GOOGL, AMZN and META are read from bundled snapshots if live access and retained data are unavailable. Other uncached issuers remain searchable and return an unavailable response when the SEC cannot be reached. This profile limits parallel SEC facts retrieval, serializes peer loads and retains the existing SEC request pacing and cooldown. Live coverage remains subject to SEC availability and Render's free resource limits. [Render Free filesystem and wake behavior](https://render.com/docs/free)
+
+The frontend starts with the active company's overview and limits in-flight JSON requests to two per tab. It loads directory metadata on demand and defers supplemental overview requests. Transient 429 and 503 responses can be retried twice, respecting the server's retry delay within the overall timeout. Successful data stays visible during a refresh for the same request in the current tab. Keep the Free profile's existing rate and concurrency settings. For an existing manually configured service, add `CFI_PREFER_SNAPSHOTS=1` when deploying the fix to enable the bundled-issuer fast path.
 
 ## Paid option · Render Standard with persistent cache
 
@@ -63,6 +66,18 @@ After the deployment changes are approved and available in the hosting branch, i
 | `CFI_FACTS_CACHE_MIB` | Optional disk budget for stored Company Facts. Defaults to 256 MiB with oldest files evicted first. Leave disk headroom for atomic writes. |
 
 The launcher binds to `0.0.0.0` only in public mode. Local startup defaults to `127.0.0.1:8010`. Public mode disables the OpenAPI schema, Swagger, and ReDoc. The older `backend.api` module is outside the production entry point. The health check returns only operational status and makes no SEC request. Public Uvicorn access logs are disabled. Configuration errors and upstream restarts can still produce provider-level logs.
+
+### Direct Uvicorn start command on Render
+
+If a Render service already starts with `python -m uvicorn backend.workstation:app --host 0.0.0.0 --port $PORT`, the imported app still applies the public request budget and concurrency limit, validates requests, and disables API documentation when `CFI_PUBLIC=1`. Binding to `0.0.0.0` alone does not enable public mode. Set `CFI_CORS_ORIGINS` to the exact allowed Vercel HTTPS origin. The SEC client's pacing, retries, cooldown, and per-issuer deduplication work with either entry point. `SEC_USER_AGENT` is required only for live SEC requests.
+
+The bare command leaves out the launcher's explicit one-worker setting, 48-connection-or-task Uvicorn cap, disabled access logs, and disabled proxy-header processing. To keep the direct command with the same container-level controls, use:
+
+```sh
+python -m uvicorn backend.workstation:app --host 0.0.0.0 --port "$PORT" --workers 1 --limit-concurrency 48 --no-access-log --no-proxy-headers --timeout-keep-alive 5
+```
+
+Keep one Render instance as well. The budgets and SEC request coordination are per process. If retaining the bare command, set `WEB_CONCURRENCY=1` so Uvicorn does not inherit a larger worker count. The two checked-in Blueprints use `python -m backend.serve`, which sets these controls explicitly and preserves local loopback defaults. [Uvicorn settings](https://www.uvicorn.org/settings/)
 
 The disk stores the ticker directory and reusable Company Facts. Cache misses are recoverable from the SEC. Request deduplication, the in-memory cache, and SEC pacing are process-local. Stale data remains subject to age limits and disk eviction. A free or diskless service can lose its cache on restart or redeploy, and free instances can take about a minute to wake after idle. The bundled directory and five offline examples ship with the backend. [Render persistent disks](https://render.com/docs/disks) · [Render free service behavior](https://render.com/docs/free)
 

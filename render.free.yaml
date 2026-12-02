@@ -16,6 +16,8 @@ services:
         value: "0"
       - key: CFI_ALLOW_SNAPSHOTS
         value: "1"
+      - key: CFI_PREFER_SNAPSHOTS
+        value: "1"
       - key: CFI_CACHE_DIR
         value: /tmp/cfie-cache
       - key: CFI_CACHE_TTL

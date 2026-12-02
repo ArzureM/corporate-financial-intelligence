@@ -16,12 +16,13 @@ const sectionLabels = { income: 'Income statement', balance: 'Balance sheet', ca
 const dateColumn = { key: DATE, label: 'Fiscal close' }
 const toYears = (rows: Row[]): Row[] => rows.map(row => ({ ...row, Year: String(row[DATE]).slice(0, 4) }))
 
-export function Overview({ ticker, latest }: { ticker: string; latest: Row }) {
+export function Overview({ ticker, data }: { ticker: string; data?: Row }) {
   const [periods, setPeriods] = useState(10)
-  const history = useApi<Row[]>(companyPath(ticker, 'financials?years=' + periods))
-  const insights = useApi<Record<string, string>>(companyPath(ticker, 'insights'))
-  const quality = useApi<Quality>(companyPath(ticker, 'validation'))
-  const forecast = useApi<Forecast>(companyPath(ticker, 'forecast?horizon=2'))
+  const history = useApi<Row[]>(data ? companyPath(ticker, 'financials?years=' + periods) : null, 2)
+  const insights = useApi<Record<string, string>>(data ? companyPath(ticker, 'insights') : null)
+  const quality = useApi<Quality>(data && !history.loading ? companyPath(ticker, 'validation') : null, 0)
+  const forecast = useApi<Forecast>(data && !history.loading ? companyPath(ticker, 'forecast?horizon=2') : null, 0)
+  const latest = data ?? {}
   const annual = toYears(history.data ?? [])
   const margins = ['Gross Margin (%)', 'Operating Margin (%)', 'Net Profit Margin (%)']
   const growth = latest['Revenue YoY (%)'] ?? latest['Revenue Growth (%)']

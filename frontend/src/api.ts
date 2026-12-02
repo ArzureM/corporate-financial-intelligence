@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { requestJson } from './api-requests'
 
 export const DATE = 'Fiscal Period End'
 export type Cell = string | number | null | undefined
@@ -27,47 +28,39 @@ const apiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/,
 export const apiUrl = (path: string) => apiBase + path
 
 type Result<T> = { data?: T; error?: string; loading: boolean }
-export function useApi<T>(url: string | null): Result<T> {
+const recent = new Map<string, { data: unknown; savedAt: number }>()
+
+export function useApi<T>(url: string | null, priority = 1): Result<T> {
   const [result, setResult] = useState<Result<T> & { url: string }>({ url: '', loading: true })
+  const key = url?.replace(/\?retry=\d+$/, '')
 
   useEffect(() => {
-    if (url === null) return
-    const controller = new AbortController()
-    const timeout = window.setTimeout(() => controller.abort('timeout'), apiBase ? 80000 : 35000)
-    async function load() {
-      try {
-        const response = await fetch(apiUrl(url!), { signal: controller.signal })
-        if (!response.ok) {
-          if (response.status === 429 && apiBase) throw new Error('The API request limit was reached. Try again shortly.')
-          if (response.status >= 500 && apiBase && !response.headers.get('content-type')?.includes('application/json')) {
-            throw new Error('The financial service may be starting or temporarily unavailable. Try again shortly.')
-          }
-          const payload = await response.json().catch(() => ({}))
-          throw new Error(typeof payload.detail === 'string' ? payload.detail : 'Request failed (' + response.status + ').')
-        }
-        const data = await response.json() as T
-        if (!controller.signal.aborted) setResult({ url: url!, data, loading: false })
-      } catch (error) {
-        if (controller.signal.reason === 'timeout') setResult({
-          url: url!, error: apiBase ? 'The financial service is taking longer than expected. Try again shortly.' : 'The request timed out.', loading: false,
-        })
-        else if (!controller.signal.aborted) setResult({
-          url: url!, loading: false, error: (error instanceof TypeError || error instanceof SyntaxError) && apiBase
-            ? 'Unable to load data from the financial service. Check your connection and try again.'
-            : error instanceof Error ? error.message : 'Unable to load data.',
-        })
-      } finally {
-        window.clearTimeout(timeout)
-      }
+    if (!url || !key) return
+    const saved = recent.get(key)
+    if (saved && Date.now() - saved.savedAt < 20000 && !/\?retry=[1-9]/.test(url)) {
+      setResult({ url, data: saved.data as T, loading: false })
+      return
     }
-    void load()
-    return () => { window.clearTimeout(timeout); controller.abort() }
-  }, [url])
+    let current = true
+    const request = requestJson(apiUrl(url), { hosted: Boolean(apiBase), priority })
+    void request.promise.then(data => {
+      if (!current) return
+      recent.delete(key)
+      recent.set(key, { data, savedAt: Date.now() })
+      if (recent.size > 64) recent.delete(recent.keys().next().value!)
+      setResult({ url, data: data as T, loading: false })
+    }, error => {
+      if (current) setResult({
+        url, data: recent.get(key)?.data as T | undefined, loading: false,
+        error: error instanceof Error ? error.message : 'Unable to load data.',
+      })
+    })
+    return () => { current = false; request.release() }
+  }, [url, key, priority])
 
-  if (!url) return { loading: false }
-  return result.url === url ? result : { loading: true }
+  if (!url || !key) return { loading: false }
+  return result.url === url ? result : { loading: true, data: recent.get(key)?.data as T | undefined }
 }
-
 
 export function useCompanySearch(query: string, open: boolean) {
   const input = open ? query.trim() : ''
@@ -77,6 +70,6 @@ export function useCompanySearch(query: string, open: boolean) {
     return () => window.clearTimeout(timeout)
   }, [input])
   const result = useApi<Company[]>(input && input === debounced
-    ? '/api/companies/search?q=' + encodeURIComponent(input) : null)
+    ? '/api/companies/search?q=' + encodeURIComponent(input) : null, 2)
   return input !== debounced && input ? { loading: true } : result
 }

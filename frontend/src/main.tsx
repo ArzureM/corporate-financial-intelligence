@@ -52,6 +52,7 @@ function App() {
   const [excludedPeers, setExcludedPeers] = useState<string[]>([])
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
+  const [watchlistOpened, setWatchlistOpened] = useState(false)
   const [retry, setRetry] = useState(0)
   const searchInput = useRef<HTMLInputElement>(null)
   const researchNav = useRef<HTMLElement>(null)
@@ -83,13 +84,18 @@ function App() {
     if (item.right > frame.right) nav.scrollLeft += item.right - frame.right
     else if (item.left < frame.left) nav.scrollLeft -= frame.left - item.left
   }, [page, showNavControls])
-  const companies = useApi<Company[]>('/api/companies?retry=' + retry)
+  const isPeerPage = page === 'benchmark' || page === 'ratios'
+  const companies = useApi<Company[]>(isPeerPage || watchlistOpened || (searchOpen && !query.trim())
+    ? '/api/companies' : null)
   const search = useCompanySearch(query, searchOpen)
-  const identity = useApi<Company>(companyPath(ticker, ''))
-  const directory = useApi<{ max_peers: number }>('/api/directory')
-  const overview = useApi<Row>(companyPath(ticker, 'overview?retry=' + retry))
-  const company = identity.data ?? companies.data?.find(item => item.ticker === ticker)
-    ?? (overview.data?.CIK ? { ticker, cik: String(overview.data.CIK), name: String(overview.data.Company ?? ticker) } : undefined)
+  const directory = useApi<{ max_peers: number }>(isPeerPage ? '/api/directory' : null)
+  const overview = useApi<Row>(companyPath(ticker, 'overview?retry=' + retry), 2)
+  const overviewCompany = overview.data?.CIK
+    ? { ticker, cik: String(overview.data.CIK), name: String(overview.data['Directory Name'] ?? overview.data.Company ?? ticker) } : undefined
+  const listedCompany = overviewCompany ?? companies.data?.find(item => item.ticker === ticker)
+    ?? known.find(item => item.ticker === ticker)
+  const identity = useApi<Company>(overview.error && !listedCompany ? companyPath(ticker, '') : null, 0)
+  const company = listedCompany ?? identity.data
   const results = query.trim() ? search.data ?? [] : companies.data ?? []
   const peerLimit = directory.data?.max_peers ?? 8
   const peers = [...(companies.data ?? []), ...addedPeers]
@@ -135,6 +141,8 @@ function App() {
   }
 
   function select(next: string, fromSearch = false) {
+    const entry = results.find(item => item.ticker === next)
+    if (entry && !known.some(item => item.ticker === next)) setKnown(list => [...list, entry])
     setTicker(next)
     try { localStorage.setItem('cfi-company', next) } catch { /* Keep the in-session selection. */ }
     if (fromSearch) {
@@ -159,7 +167,7 @@ function App() {
 
   function content() {
     if (page === 'benchmark') return <Benchmark peers={peerOptions} />
-    if (page === 'overview' && !overview.error) return <Overview ticker={ticker} latest={overview.data ?? {}} />
+    if (page === 'overview' && (!overview.error || overview.data)) return <Overview ticker={ticker} data={overview.data} />
     if (!overview.data) return <>
       <Status {...overview} />
       {overview.error && <button className="retry" onClick={() => setRetry(retry + 1)}>Retry request</button>}
@@ -203,7 +211,9 @@ function App() {
           {!results.length && <Status loading={query.trim() ? search.loading : companies.loading} error={query.trim() ? search.error : companies.error} loadingText="Searching the SEC directory…" empty="No matching companies." />}
         </div>}
       </div>
-      <details className="watchlist" onKeyDown={event => {
+      <details className="watchlist" onToggle={event => {
+        if (event.currentTarget.open) setWatchlistOpened(true)
+      }} onKeyDown={event => {
         if (event.key === 'Escape') {
           event.currentTarget.open = false
           event.currentTarget.querySelector('summary')?.focus()

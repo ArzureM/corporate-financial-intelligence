@@ -31,8 +31,19 @@ try {
     await text('Independent verification')
     await text('2028')
   }
+  const startup = []
+  const collect = request => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith('/api/')) startup.push(url.pathname)
+  }
+  page.on('request', collect)
   await page.goto(base)
   await overviewReady()
+  await page.locator('.commentary').waitFor()
+  page.off('request', collect)
+  assert.equal(startup[0], '/api/company/AAPL/overview')
+  assert.deepEqual(startup.sort(), ['financials', 'forecast', 'insights', 'overview', 'validation']
+    .map(resource => '/api/company/AAPL/' + resource))
   await page.getByRole('columnheader', { name: 'Forecasting model' }).waitFor()
   assert.equal(await page.getByRole('navigation', { name: 'Research pages' }).getByRole('link').count(), 8)
   const overviewSections = await page.locator('.overview-content h2').allTextContents()
@@ -137,7 +148,25 @@ try {
   await text('AAPL · Apple Inc.')
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
 
-  await page.route('**/api/company/AAPL/overview?*', route => route.fulfill({
+  const attempts = []
+  const overviewUrl = '**/api/company/AAPL/overview?*'
+  await page.route(overviewUrl, async route => {
+    attempts.push(Date.now())
+    if (attempts.length > 2) return route.continue()
+    return route.fulfill({
+      status: attempts.length === 1 ? 503 : 429,
+      headers: { 'retry-after': '1', 'access-control-allow-origin': new URL(base).origin, 'access-control-expose-headers': 'Retry-After' },
+      json: { detail: 'Temporary fixture failure.' },
+    })
+  })
+  await nav('Company overview').click()
+  await page.reload()
+  await text('$478.83B')
+  assert.equal(attempts.length, 3)
+  assert(attempts[1] - attempts[0] >= 950 && attempts[2] - attempts[1] >= 950)
+  await page.unroute(overviewUrl)
+
+  await page.route(overviewUrl, route => route.fulfill({
     status: 503, json: { detail: 'Financial data temporarily unavailable.' },
   }))
   await nav('Company overview').click()

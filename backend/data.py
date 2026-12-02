@@ -175,6 +175,15 @@ def with_source(frame, source, mode, fetched_at=None):
     return result
 
 
+def bundled_snapshot(ticker):
+    try:
+        frame = local_data(ticker)
+        return with_source(frame, frame.attrs["source"], "snapshot") if not frame.empty else None
+    except (OSError, ValueError, KeyError, TypeError):
+        logger.warning("Snapshot unavailable for %s", ticker)
+        return None
+
+
 def get_company(ticker):
     company = resolve(ticker)
     cik = company.cik
@@ -192,6 +201,9 @@ def get_company(ticker):
         identity = os.getenv("SEC_USER_AGENT")
         ttl = seconds("CFI_CACHE_TTL", 3600)
         frame, age = read_cached_facts(company, ttl, allow_stale=not identity)
+        snapshot = next((symbol for symbol in COMPANIES if BenchmarkEngine.COMPANIES[symbol] == cik), None)
+        snapshots_allowed = os.getenv("CFI_ALLOW_SNAPSHOTS", "1") == "1"
+        prefer_snapshot = os.getenv("CFI_PREFER_SNAPSHOTS", "0") == "1"
         expiry = ttl
         live_at = None
         error = (503, "Financial data temporarily unavailable. Try again shortly.") if (
@@ -199,6 +211,8 @@ def get_company(ticker):
         ) else (503, "No local financial data for this issuer. Set SEC_USER_AGENT to retrieve SEC filings.")
         if frame is not None:
             expiry = 60 if frame.attrs["source_mode"] == "stale" else max(1, ttl - age)
+        if frame is None and snapshot and snapshots_allowed and prefer_snapshot:
+            frame = bundled_snapshot(snapshot)
         if frame is None and identity:
             try:
                 engine = BenchmarkEngine()
@@ -233,19 +247,13 @@ def get_company(ticker):
                 else:
                     frame, _ = read_cached_facts(company, ttl, allow_stale=True)
 
-        snapshot = next((symbol for symbol in COMPANIES if BenchmarkEngine.COMPANIES[symbol] == cik), None)
-        snapshots_allowed = os.getenv("CFI_ALLOW_SNAPSHOTS", "1") == "1"
         if frame is None and snapshot and os.getenv("CFI_ALLOW_CAPTURES", "1" if snapshots_allowed else "0") == "1":
             try:
                 frame = captured_data(snapshot)
             except (OSError, ValueError, KeyError, TypeError):
                 logger.warning("Capture unavailable for %s", snapshot)
         if (frame is None or frame.empty) and snapshot and snapshots_allowed:
-            try:
-                frame = local_data(snapshot)
-                frame = with_source(frame, frame.attrs["source"], "snapshot")
-            except (OSError, ValueError, KeyError, TypeError):
-                logger.warning("Snapshot unavailable for %s", snapshot)
+            frame = bundled_snapshot(snapshot)
         if frame is None or frame.empty:
             remember(cik, CacheEntry(None, monotonic() + 60, error=error))
             raise HTTPException(*error)

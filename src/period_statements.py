@@ -57,6 +57,7 @@ class PeriodStatements:
         self.profile = profile
         self.metrics = metrics
         self.expanded = expanded
+        self.retail_q4 = expanded and cik == "909832"
         self.stocks = FinancialProcessor.STOCKS | (STOCKS if expanded else set())
 
     def __deepcopy__(self, memo):
@@ -71,7 +72,8 @@ class PeriodStatements:
     def observations(self):
         parser = FinancialProcessor(self.payload)
         records = {metric: parser.observations(tags, metric in self.stocks, all_periods=True,
-                                               unit=ALL_METRICS[metric].unit if metric in ALL_METRICS else "USD")
+                                               unit=ALL_METRICS[metric].unit if metric in ALL_METRICS else "USD",
+                                               retail_q4=self.retail_q4)
                    for metric, tags in self.metrics.items()}
         if self.profile == "bank":
             net_revenue = "RevenuesNetOfInterestExpense"
@@ -169,8 +171,12 @@ class PeriodStatements:
             candidates = {r["start"] for metric in ANCHORS for r in records[metric]
                           if r["end"] == end and r["kind"] == kind}
             prior = output[-1] if output else None
+            quarter_days = (end - prior["end"]).days if prior else 0
+            retail_fourth = (self.retail_q4 and ordinal == 4 and quarter_days in (112, 119)
+                             and len(candidates) == 1 and prior and prior["fiscal_start"] in candidates
+                             and (prior["end"].date() - date.fromisoformat(prior["fiscal_start"])).days == 251)
             adjacent = (prior and prior["quarter"] == (ordinal - 2) % 4 + 1
-                        and 70 <= (end - prior["end"]).days <= 110)
+                        and (70 <= quarter_days <= 110 or retail_fourth))
             start = (prior["end"] + DAY).date().isoformat() if adjacent else None
             fiscal_start = next(iter(candidates)) if len(candidates) == 1 else None
             if ordinal == 1:
@@ -179,7 +185,7 @@ class PeriodStatements:
                 starts = {r["start"] for metric in ANCHORS for r in records[metric]
                           if r["end"] == end and r["kind"] == "quarter"}
                 start = next(iter(starts)) if len(starts) == 1 and ordinal != 4 else None
-            if start and not 70 <= (end.date() - date.fromisoformat(start)).days + 1 <= 110:
+            if start and not (retail_fourth or 70 <= (end.date() - date.fromisoformat(start)).days + 1 <= 110):
                 start = None
 
             cells = self.reported_cells(start, end)

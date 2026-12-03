@@ -89,7 +89,7 @@ class FinancialProcessor:
             return "real estate"
         return "general"
 
-    def observations(self, tags, stock=False, *, all_periods=False, unit="USD"):
+    def observations(self, tags, stock=False, *, all_periods=False, unit="USD", retail_q4=False):
         records = []
         forms = self.ANNUAL_FORMS | {"10-Q", "10-Q/A"} if all_periods else self.ANNUAL_FORMS
         for priority, tag in enumerate(tags):
@@ -115,7 +115,8 @@ class FinancialProcessor:
                         kind = "annual"
                     elif all_periods and unit == "shares" and 350 <= days <= 380:
                         kind = "reported-twelve-month"
-                    elif all_periods and 69 <= days <= 109:
+                    elif all_periods and (69 <= days <= 109 or (
+                            retail_q4 and days in (111, 118) and entry["form"] in self.ANNUAL_FORMS)):
                         kind = "quarter"
                     elif all_periods and 150 <= days <= 218:
                         kind = "q2-ytd"

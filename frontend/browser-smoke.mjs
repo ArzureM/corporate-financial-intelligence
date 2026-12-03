@@ -90,6 +90,23 @@ try {
   await frequency.selectOption('annual')
   await text('Capital Expenditures')
   await page.unroute(fixture)
+  const modeling = page.getByLabel('Modeling inputs')
+  await modeling.check()
+  await text('Modeling filing contexts are unavailable for this source.')
+  const modelingFixture = '**/period-statements?section=income&period=annual&limit=5&scope=modeling'
+  await page.route(modelingFixture, route => route.fulfill({ json: {
+    period: 'annual', source: 'Synthetic modeling fixture', notice: null,
+    definitions: { 'Basic Weighted-Average Shares': 'Reported basic EPS denominator.' },
+    rows: [{ start: '2024-09-29', end: '2025-09-27', quarter: 4, cells: {
+      'Basic Weighted-Average Shares': { value: 1234567, status: 'reported', unit: 'shares', tag: 'WeightedAverageNumberOfSharesOutstandingBasic' },
+    } }],
+  } }))
+  await page.getByRole('button', { name: 'Income statement' }).click()
+  await text('1,234,567 shares · reported')
+  await page.getByText('1,234,567 shares · reported', { exact: true }).click()
+  await text('Reported basic EPS denominator.')
+  await modeling.uncheck()
+  await page.unroute(modelingFixture)
 
   await nav('Financial ratios').click()
   await page.getByLabel('Metric', { exact: true }).selectOption('Current Ratio')
@@ -132,6 +149,9 @@ try {
   assert.equal(report.suggestedFilename(), 'AAPL-research.csv')
 
   await nav('Data quality').click()
+  await page.getByLabel('Validation period').selectOption('annual')
+  await text('Filing contexts are unavailable for these checks.')
+  await page.getByLabel('Validation period').selectOption('')
   await page.getByText(/2026-09-26 · Equation/).click()
   await page.getByRole('link', { name: 'Archived reconciliation' }).waitFor()
   await page.getByRole('link', { name: /Annual filing|0000320193/ }).first().waitFor()

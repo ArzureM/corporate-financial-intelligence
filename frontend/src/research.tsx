@@ -93,12 +93,12 @@ export function Overview({ ticker, data }: { ticker: string; data?: Row }) {
 }
 
 type PeriodCell = {
-  value: number | null; status: 'reported' | 'derived' | 'missing' | 'inapplicable'
+  value: number | null; unit?: 'USD' | 'shares'; status: 'reported' | 'derived' | 'missing' | 'inapplicable'
   tag?: string; accession?: string; filed?: string; start?: string; end?: string; filing_url?: string
   formula?: string; reason?: string; operands?: PeriodCell[]; reconciliation?: PeriodCell
 }
 type PeriodStatements = {
-  source: string | null; notice: string | null
+  source: string | null; notice: string | null; definitions?: Record<string, string>
   rows: { end: string; start: string | null; quarter: number; cells: Record<string, PeriodCell> }[]
 }
 
@@ -118,12 +118,13 @@ export function Statements({ ticker }: { ticker: string }) {
   const [section, setSection] = useState<keyof typeof statements>('income')
   const [years, setYears] = useState(5)
   const [period, setPeriod] = useState<'annual' | 'quarter' | 'ttm'>('annual')
+  const [modeling, setModeling] = useState(false)
   const [growth, setGrowth] = useState(false)
   const [millions, setMillions] = useState(false)
   const [commonSize, setCommonSize] = useState(false)
   const [trend, setTrend] = useState('')
-  const annual = period === 'annual'
-  const periodPath = companyPath(ticker, 'period-statements?section=' + section + '&period=' + period + '&limit=' + years)
+  const annual = period === 'annual' && !modeling
+  const periodPath = companyPath(ticker, 'period-statements?section=' + section + '&period=' + period + '&limit=' + years + (modeling ? '&scope=modeling' : ''))
   const result = useApi<Row[]>(annual ? companyPath(ticker, 'financials?section=' + section + '&years=' + years) : null)
   const periodic = useApi<PeriodStatements>(annual ? null : periodPath)
   const periods = [...(periodic.data?.rows ?? [])].reverse()
@@ -147,6 +148,9 @@ export function Statements({ ticker }: { ticker: string }) {
       }}>
         <option value="annual">Annual</option><option value="quarter">Quarterly</option><option value="ttm">Trailing twelve months</option>
       </select></label>
+      <label><input type="checkbox" checked={modeling} onChange={event => {
+        setModeling(event.target.checked); setTrend(''); setGrowth(false); setCommonSize(false)
+      }} /> Modeling inputs</label>
       <label>{annual ? 'Annual periods' : 'Periods'} <select aria-label={annual ? 'Annual periods' : 'Periods'} value={years} onChange={event => setYears(+event.target.value)}>{[3, 5, 10, 20].map(n => <option key={n}>{n}</option>)}</select></label>
       {annual && <label><input type="checkbox" checked={growth} onChange={event => { setGrowth(event.target.checked); setCommonSize(false) }} /> Show YoY growth</label>}
       {annual && section !== 'cash' && <label><input type="checkbox" checked={commonSize} onChange={event => { setCommonSize(event.target.checked); setGrowth(false) }} /> Common size</label>}
@@ -158,13 +162,17 @@ export function Statements({ ticker }: { ticker: string }) {
     {!annual ? periods.length ? <>
       <p>{periodic.data?.source}{period === 'ttm' && section === 'balance' ? ' · Balances at each quarter end' : ''}</p>
       <DataTable rows={Object.keys(periods[0].cells).map(metric => ({ metric }))}
-        columns={[{ key: 'metric', label: 'Metric · USD ' + (millions ? 'millions' : 'billions') },
+        columns={[{ key: 'metric', label: 'Metric · USD ' + (millions ? 'millions' : 'billions') + (modeling ? ' or shares' : '') },
           ...periods.map(row => ({ key: row.end, label: (period === 'quarter' ? 'Q' + row.quarter + ' · ' : '') + row.end,
             render: (_: Row[string], metric: Row) => {
               const cell = row.cells[String(metric.metric)]
-              const value = typeof cell.value === 'number' && millions
-                ? (cell.value / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 }) : money(cell.value)
-              return <details><summary>{value} · {cell.status}</summary><PeriodSource cell={cell} /></details>
+              const value = cell.unit === 'shares' && cell.value !== null ? cell.value.toLocaleString('en-US') + ' shares'
+                : typeof cell.value === 'number' && millions
+                  ? (cell.value / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 }) : money(cell.value)
+              const definition = periodic.data?.definitions?.[String(metric.metric)]
+              return <details><summary>{value} · {cell.status}</summary>
+                {definition && <p>{definition}</p>}<PeriodSource cell={cell} />
+              </details>
             } }))]} />
     </> : <Status {...periodic} empty={periodic.data?.notice ?? undefined} /> : result.data && shown.length ? <>
       <DataTable rows={shown.map(metric => Object.fromEntries([
@@ -425,6 +433,26 @@ export function ScenarioPage({ ticker }: { ticker: string }) {
   </Panel></div>
 }
 
+type ModelingChecks = {
+  notice: string | null
+  rows: { end: string; checks: { name: string; status: string; detail: string }[] }[]
+}
+
+function ModelingQuality({ ticker }: { ticker: string }) {
+  const [period, setPeriod] = useState('')
+  const result = useApi<ModelingChecks>(period ? companyPath(ticker, 'validation/modeling?period=' + period) : null)
+  return <Panel title="Modeling input validation">
+    <label>Validation period <select value={period} onChange={event => setPeriod(event.target.value)}>
+      <option value="">Select a period</option><option value="annual">Annual</option><option value="quarter">Quarterly</option>
+    </select></label>
+    {period && (result.data?.rows.length ? [...result.data.rows].reverse().map(row =>
+      <details key={row.end}><summary>{row.end} · {row.checks.filter(check => check.status === 'failed').length} failed</summary>
+        <DataTable columns={[{ key: 'name', label: 'Check' }, { key: 'status', label: 'Status' },
+          { key: 'detail', label: 'Evidence' }]} rows={row.checks} />
+      </details>) : <Status {...result} empty={result.data?.notice ?? undefined} />)}
+  </Panel>
+}
+
 export function DataQuality({ ticker }: { ticker: string }) {
   const result = useApi<Quality>(companyPath(ticker, 'validation'))
   const data = result.data
@@ -472,6 +500,7 @@ export function DataQuality({ ticker }: { ticker: string }) {
           { key: 'accession', label: 'Filing', render: (value, row) => row.url ? <a href={String(row.url)}>Annual filing</a> : value ? <a href={'https://www.sec.gov/Archives/edgar/data/' + Number(data.cik) + '/' + String(value).replaceAll('-', '') + '/' + value + '-index.html'}>{value}</a> : '—' }]} />
       </details>)}
     </Panel>
+    <ModelingQuality ticker={ticker} />
     <Panel title="Methodology and limitations">
       <ul className="method">
         <li>Annual USD values use actual fiscal closing dates and come from SEC Company Facts or archived annual statements. Historical tables can reflect later restatements.</li>

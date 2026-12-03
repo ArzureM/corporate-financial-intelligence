@@ -14,6 +14,7 @@ from backend.company_directory import DEMO_NAMES, ROOT, TICKER, cache_dir, direc
 from src.benchmark_engine import BenchmarkEngine
 from src.financial_processor import UnsupportedFinancials
 from src.sec_client import SECClient
+from src.period_statements import PeriodStatements
 
 COMPANIES = DEMO_NAMES  # Names for the curated offline snapshots.
 _locks = [Lock() for _ in range(64)]
@@ -52,11 +53,16 @@ class RecordingSECClient(SECClient):
         return facts
 
 
+def with_period_statements(frame, facts):
+    frame.attrs["period_statements"] = PeriodStatements(facts, frame.attrs["industry_profile"])
+    return frame
+
+
 def process_facts(company, facts):
     source_cik = str(facts.get("cik", "")).zfill(10)
     succession = SUCCESSIONS.get(company.cik)
     if source_cik == company.cik:
-        return BenchmarkEngine.process_company(company.ticker, facts)
+        return with_period_statements(BenchmarkEngine.process_company(company.ticker, facts), facts)
     if not succession or source_cik != succession[0]:
         raise ValueError("Unexpected company facts for this issuer.")
 
@@ -122,6 +128,7 @@ def captured_data(ticker):
     if facts_path.exists():
         facts = json.loads(facts_path.read_text(encoding="utf-8"))
         frame = BenchmarkEngine.process_company(ticker, facts)
+        with_period_statements(frame, facts)
         frame["Company"] = COMPANIES[ticker]
         metadata = facts.get("_cfie_capture")
         captured_at = None
@@ -165,6 +172,7 @@ class CacheEntry:
     expires: float
     live_at: float | None = None
     error: tuple[int, str] = (503, "Financial data temporarily unavailable.")
+    period_refresh_attempted: bool = False
 
 
 def with_source(frame, source, mode, fetched_at=None):
@@ -184,13 +192,17 @@ def bundled_snapshot(ticker):
         return None
 
 
-def get_company(ticker):
+def get_company(ticker, *, require_period_contexts=False):
     company = resolve(ticker)
     cik = company.cik
     with _locks[int(cik) % len(_locks)]:
         now = monotonic()
         cached = _cache.get(cik)
-        if cached and now < cached.expires:
+        identity = os.getenv("SEC_USER_AGENT")
+        refresh_snapshot = (require_period_contexts and identity and cached and cached.frame is not None
+                            and cached.frame.attrs["source_mode"] == "snapshot"
+                            and not cached.period_refresh_attempted)
+        if cached and now < cached.expires and not refresh_snapshot:
             if cached.frame is None:
                 raise HTTPException(*cached.error)
             if cached.frame.attrs["source_mode"] == "live":
@@ -198,7 +210,6 @@ def get_company(ticker):
                                                  cached.frame.attrs["fetched_at"]), company)
             return label_company(cached.frame, company)
 
-        identity = os.getenv("SEC_USER_AGENT")
         ttl = seconds("CFI_CACHE_TTL", 3600)
         frame, age = read_cached_facts(company, ttl, allow_stale=not identity)
         snapshot = next((symbol for symbol in COMPANIES if BenchmarkEngine.COMPANIES[symbol] == cik), None)
@@ -211,7 +222,7 @@ def get_company(ticker):
         ) else (503, "No local financial data for this issuer. Set SEC_USER_AGENT to retrieve SEC filings.")
         if frame is not None:
             expiry = 60 if frame.attrs["source_mode"] == "stale" else max(1, ttl - age)
-        if frame is None and snapshot and snapshots_allowed and prefer_snapshot:
+        if frame is None and snapshot and snapshots_allowed and prefer_snapshot and not require_period_contexts:
             frame = bundled_snapshot(snapshot)
         if frame is None and identity:
             try:
@@ -228,6 +239,8 @@ def get_company(ticker):
                     raise UnsupportedFinancials("No eligible annual statements in USD were found.")
                 saved_at = time()
                 if client.facts is not None:
+                    if not frame.attrs.get("predecessor"):
+                        with_period_statements(frame, client.facts)
                     write_facts_cache(cik, {"saved_at": saved_at, "payload": client.facts})
                 live_at = monotonic()
                 frame = with_source(frame, source_for(frame, "Live SEC EDGAR Company Facts"), "live",
@@ -260,5 +273,6 @@ def get_company(ticker):
         frame.index = pd.DatetimeIndex(frame.index)
         frame = frame.sort_index()
         frame = label_company(frame, company)
-        remember(cik, CacheEntry(frame, monotonic() + expiry, live_at))
+        remember(cik, CacheEntry(frame, monotonic() + expiry, live_at,
+                                 period_refresh_attempted=require_period_contexts and bool(identity)))
         return frame

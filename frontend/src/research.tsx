@@ -92,14 +92,41 @@ export function Overview({ ticker, data }: { ticker: string; data?: Row }) {
   </div>
 }
 
+type PeriodCell = {
+  value: number | null; status: 'reported' | 'derived' | 'missing' | 'inapplicable'
+  tag?: string; accession?: string; filed?: string; start?: string; end?: string; filing_url?: string
+  formula?: string; reason?: string; operands?: PeriodCell[]; reconciliation?: PeriodCell
+}
+type PeriodStatements = {
+  source: string | null; notice: string | null
+  rows: { end: string; start: string | null; quarter: number; cells: Record<string, PeriodCell> }[]
+}
+
+function PeriodSource({ cell }: { cell: PeriodCell }) {
+  return <>
+    <span>{cell.formula || cell.tag || cell.reason || cell.status}</span>
+    {cell.end && <> · {cell.start ? cell.start + ' to ' : ''}{cell.end}</>}
+    {cell.filed && <> · Filed {cell.filed}</>}
+    {cell.accession && <> · {cell.filing_url ? <a href={cell.filing_url}>{cell.accession}</a> : cell.accession}</>}
+    {cell.operands && <ul>{cell.operands.map((operand, index) =>
+      <li key={index}><PeriodSource cell={operand} /></li>)}</ul>}
+    {cell.reconciliation && <p>Reconciled to <PeriodSource cell={cell.reconciliation} /></p>}
+  </>
+}
+
 export function Statements({ ticker }: { ticker: string }) {
   const [section, setSection] = useState<keyof typeof statements>('income')
   const [years, setYears] = useState(5)
+  const [period, setPeriod] = useState<'annual' | 'quarter' | 'ttm'>('annual')
   const [growth, setGrowth] = useState(false)
   const [millions, setMillions] = useState(false)
   const [commonSize, setCommonSize] = useState(false)
   const [trend, setTrend] = useState('')
-  const result = useApi<Row[]>(companyPath(ticker, 'financials?section=' + section + '&years=' + years))
+  const annual = period === 'annual'
+  const periodPath = companyPath(ticker, 'period-statements?section=' + section + '&period=' + period + '&limit=' + years)
+  const result = useApi<Row[]>(annual ? companyPath(ticker, 'financials?section=' + section + '&years=' + years) : null)
+  const periodic = useApi<PeriodStatements>(annual ? null : periodPath)
+  const periods = [...(periodic.data?.rows ?? [])].reverse()
   const rows = [...(result.data ?? [])].sort((a, b) => String(b[DATE]).localeCompare(String(a[DATE])))
   const industryMetrics = section === 'income' ? ['Net Interest Income', 'Net Premiums Earned', 'Operating Lease Income']
     : section === 'balance' ? ['Deposits'] : []
@@ -111,19 +138,35 @@ export function Statements({ ticker }: { ticker: string }) {
     if (commonSize) return typeof value === 'number' && typeof base === 'number' && base > 0 ? 100 * value / base : null
     return value
   }
-  return <Panel className="statement-sheet" title={sectionLabels[section]} action={<DownloadLink href={reportPath(ticker, section, years)} />}>
+  return <Panel className="statement-sheet" title={sectionLabels[section]} action={<DownloadLink href={annual ? reportPath(ticker, section, years) : periodPath + '&format=csv'} />}>
     <div className="controls">
       {Object.entries(sectionLabels).map(([key, label]) => <button key={key} aria-pressed={key === section}
         onClick={() => { setSection(key as keyof typeof statements); setTrend(''); if (key === 'cash') setCommonSize(false) }}>{label}</button>)}
-      <label>Annual periods <select aria-label="Annual periods" value={years} onChange={event => setYears(+event.target.value)}>{[3, 5, 10, 20].map(n => <option key={n}>{n}</option>)}</select></label>
-      <label><input type="checkbox" checked={growth} onChange={event => { setGrowth(event.target.checked); setCommonSize(false) }} /> Show YoY growth</label>
-      {section !== 'cash' && <label><input type="checkbox" checked={commonSize} onChange={event => { setCommonSize(event.target.checked); setGrowth(false) }} /> Common size</label>}
+      <label>Reporting period <select value={period} onChange={event => {
+        setPeriod(event.target.value as typeof period); setTrend(''); setGrowth(false); setCommonSize(false)
+      }}>
+        <option value="annual">Annual</option><option value="quarter">Quarterly</option><option value="ttm">Trailing twelve months</option>
+      </select></label>
+      <label>{annual ? 'Annual periods' : 'Periods'} <select aria-label={annual ? 'Annual periods' : 'Periods'} value={years} onChange={event => setYears(+event.target.value)}>{[3, 5, 10, 20].map(n => <option key={n}>{n}</option>)}</select></label>
+      {annual && <label><input type="checkbox" checked={growth} onChange={event => { setGrowth(event.target.checked); setCommonSize(false) }} /> Show YoY growth</label>}
+      {annual && section !== 'cash' && <label><input type="checkbox" checked={commonSize} onChange={event => { setCommonSize(event.target.checked); setGrowth(false) }} /> Common size</label>}
       <label>Units <select value={millions ? 'M' : 'B'} disabled={growth || commonSize} onChange={event => setMillions(event.target.value === 'M')}>
         <option value="B">USD billions</option><option value="M">USD millions</option>
       </select></label>
-      <a href="#quality">Filing provenance</a>
+      {annual && <a href="#quality">Filing provenance</a>}
     </div>
-    {result.data && shown.length ? <>
+    {!annual ? periods.length ? <>
+      <p>{periodic.data?.source}{period === 'ttm' && section === 'balance' ? ' · Balances at each quarter end' : ''}</p>
+      <DataTable rows={Object.keys(periods[0].cells).map(metric => ({ metric }))}
+        columns={[{ key: 'metric', label: 'Metric · USD ' + (millions ? 'millions' : 'billions') },
+          ...periods.map(row => ({ key: row.end, label: (period === 'quarter' ? 'Q' + row.quarter + ' · ' : '') + row.end,
+            render: (_: Row[string], metric: Row) => {
+              const cell = row.cells[String(metric.metric)]
+              const value = typeof cell.value === 'number' && millions
+                ? (cell.value / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 }) : money(cell.value)
+              return <details><summary>{value} · {cell.status}</summary><PeriodSource cell={cell} /></details>
+            } }))]} />
+    </> : <Status {...periodic} empty={periodic.data?.notice ?? undefined} /> : result.data && shown.length ? <>
       <DataTable rows={shown.map(metric => Object.fromEntries([
         ['metric', metric], ...rows.map(row => [String(row[DATE]), metricValue(row, metric)]),
       ]))} columns={[{ key: 'metric', label: growth ? 'Metric · YoY %' : commonSize ? 'Metric · % of ' + denominator.toLowerCase() : 'Metric · USD ' + (millions ? 'millions' : 'billions') },

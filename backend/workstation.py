@@ -180,6 +180,29 @@ def financials(ticker: str, years: Years = 10, section: Section | None = None):
     return records(dated(frame.tail(years).join(growth)))
 
 
+@app.get("/api/company/{ticker}/period-statements")
+def period_statements(ticker: str, period: Literal["quarter", "ttm"], section: Section,
+                      limit: Annotated[int, Query(ge=1, le=20)] = 5,
+                      format: Literal["json", "csv"] = "json"):
+    frame = get_company(ticker, require_period_contexts=True)
+    engine = frame.attrs.get("period_statements")
+    metrics = [*STATEMENTS[section], *industry_fields(frame, section)]
+    rows = engine.rows(period, metrics, limit) if engine else []
+    notice = None if rows else "Quarterly filing contexts are unavailable for this source."
+    if format == "csv":
+        export = [
+            {"Period": period, "Start": row["start"], DATE: row["end"], "Fiscal Quarter": row["quarter"],
+             "Metric": metric, "Value (USD)": cell["value"], "Status": cell["status"],
+             "Provenance": json.dumps(cell, ensure_ascii=True)}
+            for row in rows for metric, cell in row["cells"].items()
+        ]
+        columns = ["Period", "Start", DATE, "Fiscal Quarter", "Metric", "Value (USD)", "Status", "Provenance"]
+        return Response(pd.DataFrame(export, columns=columns).to_csv(index=False), media_type="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="{normalize(ticker)}-{section}-{period}.csv"'})
+    return {"period": period, "source": frame.attrs.get("source"), "source_mode": frame.attrs.get("source_mode"),
+            "fetched_at": frame.attrs.get("fetched_at"), "notice": notice, "rows": rows}
+
+
 @app.get("/api/company/{ticker}/ratios")
 def ratios(ticker: str, years: Years = 10):
     return {"definitions": DEFINITIONS, "history": records(dated(get_company(ticker).tail(years).reindex(columns=RATIOS)))}

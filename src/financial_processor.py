@@ -89,11 +89,12 @@ class FinancialProcessor:
             return "real estate"
         return "general"
 
-    def observations(self, tags, stock=False):
+    def observations(self, tags, stock=False, *, all_periods=False):
         records = []
+        forms = self.ANNUAL_FORMS | {"10-Q", "10-Q/A"} if all_periods else self.ANNUAL_FORMS
         for priority, tag in enumerate(tags):
             for entry in self.facts.get(tag, {}).get("units", {}).get("USD", []):
-                if entry.get("form") not in self.ANNUAL_FORMS:
+                if entry.get("form") not in forms:
                     continue
                 if not all(entry.get(key) for key in ("end", "filed")):
                     continue
@@ -107,8 +108,19 @@ class FinancialProcessor:
                     continue
                 if stock != (start is None):
                     continue
-                if start is not None and not 350 <= (end - start).days <= 380:
-                    continue
+                kind = "instant"
+                if start is not None:
+                    days = (end - start).days
+                    if 350 <= days <= 380 and entry["form"] in self.ANNUAL_FORMS:
+                        kind = "annual"
+                    elif all_periods and 69 <= days <= 109:
+                        kind = "quarter"
+                    elif all_periods and 150 <= days <= 218:
+                        kind = "q2-ytd"
+                    elif all_periods and 234 <= days <= 310:
+                        kind = "q3-ytd"
+                    else:
+                        continue
                 if type(entry.get("val")) not in (int, float) or not isfinite(entry["val"]):
                     continue
                 # Meta's FY2024 comparative uses net purchases for FY2022 under
@@ -125,6 +137,8 @@ class FinancialProcessor:
                     "accession": entry.get("accn"), "form": entry["form"],
                     "derived": False,
                 })
+                if all_periods:
+                    records[-1].update(kind=kind, fp=entry.get("fp"))
         return records
 
     @staticmethod
@@ -147,15 +161,19 @@ class FinancialProcessor:
         selected = self.select(self.observations(tags, stock))
         return pd.Series({end: r["value"] for end, r in selected.items()}, dtype=float)
 
-    def build_financial_table(self):
-        facts = {}
-        metrics = {**self.METRICS, **self.BALANCE_CONTEXT, **self.INDUSTRY_METRICS.get(self.profile, {})}
-        if self.profile == "bank":
+    @classmethod
+    def statement_metrics(cls, profile):
+        metrics = {**cls.METRICS, **cls.BALANCE_CONTEXT, **cls.INDUSTRY_METRICS.get(profile, {})}
+        if profile == "bank":
             metrics["Revenue"] = ["RevenuesNetOfInterestExpense", "Revenues"]
-        elif self.profile in ("insurance", "real estate"):
+        elif profile in ("insurance", "real estate"):
             # Customer-contract revenue can exclude premiums or rental income.
             metrics["Revenue"] = ["Revenues"]
-        for metric, tags in metrics.items():
+        return metrics
+
+    def build_financial_table(self):
+        facts = {}
+        for metric, tags in self.statement_metrics(self.profile).items():
             facts[metric] = self.observations(tags, metric in self.STOCKS)
         if self.profile == "bank":
             net_revenue_dates = {record["end"] for record in facts["Revenue"] if record["tag"] == "RevenuesNetOfInterestExpense"}

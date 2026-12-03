@@ -68,6 +68,29 @@ try {
   const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'CSV' }).click()])
   assert.equal(csv.suggestedFilename(), 'AAPL-cash.csv')
 
+  const frequency = page.getByLabel('Reporting period')
+  await frequency.selectOption('quarter')
+  await text('Quarterly filing contexts are unavailable for this source.')
+  const fixture = '**/period-statements?section=cash&period=ttm&limit=5'
+  await page.route(fixture, route => route.fulfill({ json: {
+    period: 'ttm', source: 'Synthetic browser fixture', notice: null,
+    rows: [{ start: '2024-09-29', end: '2025-09-27', quarter: 4, cells: {
+      'Operating Cash Flow': { value: 10000000, status: 'derived', formula: 'Sum of four standalone quarters' },
+      'Capital Expenditures': { value: null, status: 'missing' },
+      'Free Cash Flow': { value: null, status: 'inapplicable' },
+    } }],
+  } }))
+  await frequency.selectOption('ttm')
+  await text('10 · derived')
+  await text('N/A · missing')
+  await text('N/A · inapplicable')
+  await page.getByText('10 · derived', { exact: true }).click()
+  await text('Sum of four standalone quarters')
+  assert.match(await page.getByRole('link', { name: 'CSV' }).getAttribute('href'), /period=ttm.*format=csv/)
+  await frequency.selectOption('annual')
+  await text('Capital Expenditures')
+  await page.unroute(fixture)
+
   await nav('Financial ratios').click()
   await page.getByLabel('Metric', { exact: true }).selectOption('Current Ratio')
   await text('Current assets / current liabilities')

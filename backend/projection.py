@@ -1,0 +1,260 @@
+"""Resolve and trace inputs for the projection API."""
+import csv
+from functools import lru_cache
+from typing import Annotated, Literal
+
+import pandas as pd
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from backend.company_directory import ROOT
+from src.forecast_engine import ForecastEngine
+from src.projection_engine import DRIVERS, FORMULAS, project
+
+SPECIALIZED = {"bank", "insurance", "real estate"}
+REVIEWED = frozenset("320193 789019 1652044 1018724 1326801 18230 909832 93410 1045810 1318605 1403161 104169 34088".split())
+WC_ASSETS = ("Trade Receivables", "Inventory", "Prepaid Expenses")
+WC_LIABILITIES = ("Trade Payables", "Accrued Liabilities", "Current Contract Liabilities")
+FIELD_NAMES = ("Revenue", "Operating Income", "Pretax Income", "Income Tax Expense",
+               "Depreciation and Amortization", "Gross Capital Expenditure", *WC_ASSETS, *WC_LIABILITIES)
+SCENARIOS = ("base", "optimistic", "pessimistic")
+TAX_NOTICE = ("EBIT × (1 − tax rate) is a simplified operating tax approximation. For a loss, a positive rate "
+              "implies an immediate tax benefit. Enter an explicit zero if no current benefit is assumed. "
+              "Book effective rates can reflect deferred taxes and special items. NOL and cash tax schedules are outside this model.")
+
+
+class BoundedInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+SourceText = Annotated[str, Field(min_length=1, max_length=280, pattern=r"\S")]
+Number = Annotated[float, Field(ge=-1e15, le=1e15, allow_inf_nan=False)]
+Rate = Annotated[float, Field(ge=-10, le=10, allow_inf_nan=False)]
+PositiveRate = Annotated[float, Field(ge=0, le=10, allow_inf_nan=False)]
+TaxRate = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+Growth = Annotated[float, Field(ge=-1, le=10, allow_inf_nan=False)]
+
+
+class AnalystValue(BoundedInput):
+    value: Number
+    source: SourceText
+
+
+class AnnualDrivers(BoundedInput):
+    growth: Growth | None = None
+    operating_margin: Rate | None = None
+    tax_rate: TaxRate | None = None
+    da_ratio: PositiveRate | None = None
+    capex_ratio: PositiveRate | None = None
+    working_capital_ratio: Rate | None = None
+
+
+class Scenario(BoundedInput):
+    revenue_method: Literal["statistical", "manual"] = "statistical"
+    source: SourceText | None = None
+    years: list[AnnualDrivers] = Field(min_length=1, max_length=5)
+
+    @model_validator(mode="after")
+    def check_inputs(self):
+        if any(row.model_dump(exclude_none=True) for row in self.years) and not self.source:
+            raise ValueError("Analyst assumptions require a source description.")
+        if any((row.growth is not None) != (self.revenue_method == "manual") for row in self.years):
+            raise ValueError("Supply annual growth for each manual revenue year only.")
+        return self
+
+
+class ProjectionRequest(BoundedInput):
+    anchor_end: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    horizon: int = Field(5, ge=1, le=5)
+    opening_revenue: AnalystValue | None = None
+    opening_working_capital: AnalystValue | None = None
+    base: Scenario
+    optimistic: Scenario
+    pessimistic: Scenario
+
+    @model_validator(mode="after")
+    def check_horizon(self):
+        if any(len(getattr(self, name).years) != self.horizon for name in SCENARIOS):
+            raise ValueError("Each scenario must have one assumptions row per forecast year.")
+        if self.opening_revenue is not None and self.opening_revenue.value <= 0:
+            raise ValueError("Opening revenue must be positive.")
+        return self
+
+
+@lru_cache(maxsize=1)
+def audit_references():
+    result = {}
+    with (ROOT / "docs" / "PHASE-1B-RECONCILIATION.csv").open(encoding="utf-8", newline="") as audit:
+        for row in csv.DictReader(audit):
+            if row["view"] == "annual" and row["result"] == "matched":
+                result[row["issuer"], row["period_end"], row["metric"]] = (
+                    float(row["reference_value"]), float(row["reference_precision_tolerance"]), row["reference_filing_url"],
+                    row["reference_accession_digits"],
+                )
+    sources = (ROOT / "research" / "filing_reference.csv", ROOT / "research" / "release-reconciliation.csv")
+    for path in sources:
+        with path.open(encoding="utf-8", newline="") as audit:
+            for row in csv.DictReader(audit):
+                if row["metric"] != "Revenue" or row.get("basis") == "derived":
+                    continue
+                if row.get("status") not in (None, "direct match"):
+                    continue
+                url = row["filing_url"]
+                amount = float(row["value_usd"]) if "value_usd" in row else float(row["filing_usd_millions"]) * 1e6
+                result[row["ticker"], row.get("period_end", row.get("period")), "Revenue"] = (
+                    amount, 0, url, url.split("/")[-2],
+                )
+    return result
+
+
+def fact_accessions(cell):
+    if cell.get("accession"):
+        return {cell["accession"].replace("-", "")}
+    return {item for part in cell.get("operands", ()) for item in fact_accessions(part)}
+
+
+def evidence(value, kind, source, **details):
+    return {"value": value, "kind": kind, "source": source, **details}
+
+
+def historical_inputs(frame, company):
+    engine = frame.attrs.get("period_statements")
+    end = frame.index[-1].date().isoformat()
+    latest = next((row for row in reversed(engine.modeling.annual) if row["end"].date().isoformat() == end), None) if engine else None
+    cells = latest["cells"] if latest else {}
+    history = {}
+    for name in FIELD_NAMES:
+        cell = cells.get(name, {})
+        value = cell.get("value")
+        if name == "Revenue" and value is None and pd.notna(frame.iloc[-1].get(name)):
+            value = float(frame.iloc[-1][name])
+        reference = audit_references().get((company.ticker, end, name))
+        accessions = fact_accessions(cell)
+        verified = bool(reference and value is not None and abs(value - reference[0]) <= reference[1]
+                        and accessions == {reference[3]} and frame.attrs.get("source_mode") != "stale")
+        history[name] = evidence(value, "historical" if value is not None else "missing",
+                                 frame.attrs.get("source"), verified=verified,
+                                 filing_url=reference[2] if verified else cell.get("filing_url"), fact=cell)
+    return end, latest, history
+
+
+def baseline_inputs(history, company):
+    def usable(*names):
+        return all(history[name]["verified"] for name in names)
+
+    def historical_ratio(numerator, denominator, *, nonnegative=False):
+        if not usable(numerator, denominator):
+            return None
+        top, bottom = [history[name]["value"] for name in (numerator, denominator)]
+        if bottom <= 0 or (nonnegative and top < 0):
+            return None
+        return evidence(top / bottom, "derived_historical", numerator + " ÷ " + denominator,
+                        operands={name: history[name] for name in (numerator, denominator)})
+
+    revenue = history["Revenue"] if usable("Revenue") and history["Revenue"]["value"] > 0 else None
+    nwc = None
+    if usable(*WC_ASSETS, *WC_LIABILITIES):
+        operands = {name: history[name] for name in (*WC_ASSETS, *WC_LIABILITIES)}
+        filing_sets = {tuple(sorted(fact_accessions(item["fact"]))) for item in operands.values()}
+        if len(filing_sets) == 1:
+            value = sum(operands[name]["value"] for name in WC_ASSETS) - sum(operands[name]["value"] for name in WC_LIABILITIES)
+            nwc = evidence(value, "derived_historical", "Operating current assets minus operating current liabilities", operands=operands)
+    tax = historical_ratio("Income Tax Expense", "Pretax Income", nonnegative=True)
+    da = historical_ratio("Depreciation and Amortization", "Revenue", nonnegative=True)
+    tag = history["Depreciation and Amortization"]["fact"].get("tag")
+    if tag == "DepreciationAmortizationAndAccretionNet" or company.ticker in {"CVX", "XOM"}:
+        da = None
+    return {
+        "opening_revenue": revenue, "opening_working_capital": nwc,
+        "operating_margin": historical_ratio("Operating Income", "Revenue"),
+        "tax_rate": tax if tax and tax["value"] <= 1 else None,
+        "da_ratio": da, "capex_ratio": historical_ratio("Gross Capital Expenditure", "Revenue", nonnegative=True),
+        "working_capital_ratio": (evidence(nwc["value"] / revenue["value"], "derived_historical",
+                                           "Historical operating working capital ÷ revenue", operands=[nwc, revenue])
+                                  if revenue and nwc else None),
+    }
+
+
+def eligibility(frame, company):
+    if frame.attrs.get("industry_profile") in SPECIALIZED or company.ticker in {"JPM", "UNH", "O"}:
+        return "This issuer requires a specialized financial or real-estate methodology."
+    if company.cik.lstrip("0") not in REVIEWED or frame.attrs.get("predecessor"):
+        return "General corporate modeling is limited to reviewed issuer scopes."
+    return None
+
+
+def readiness(frame, company):
+    end, latest, history = historical_inputs(frame, company)
+    blocked = eligibility(frame, company)
+    defaults = baseline_inputs(history, company) if not blocked else {}
+    gaps = [name for name, value in defaults.items() if value is None]
+    if not blocked:
+        try:
+            ForecastEngine(frame)
+        except ValueError as error:
+            gaps.append(str(error))
+    return {"anchor_end": end, "anchor_start": latest["start"] if latest else None, "history": history,
+            "defaults": defaults, "missing": gaps, "blocked": blocked,
+            "mode": "unavailable" if blocked or gaps else "automated", "tax_notice": TAX_NOTICE}
+
+
+def run_model(frame, company, request):
+    state = readiness(frame, company)
+    if request.anchor_end != state["anchor_end"]:
+        raise ValueError("The selected historical anchor has changed. Reload financial inputs.")
+    scenarios = {}
+    if not state["blocked"]:
+        for name in SCENARIOS:
+            scenarios[name] = run_scenario(frame, request, getattr(request, name), state)
+    return {**state, "ticker": company.ticker, "horizon": request.horizon, "formulas": FORMULAS,
+            "scenarios": scenarios, "assumptions": request.model_dump()}
+
+
+def run_scenario(frame, request, scenario, state):
+    defaults = state["defaults"]
+    opening = {
+        name: evidence(manual.value, "analyst", manual.source) if manual else defaults[name]
+        for name in ("opening_revenue", "opening_working_capital") for manual in (getattr(request, name),)
+    }
+    missing = [name for name, value in opening.items() if value is None]
+    annual = []
+    uses_analyst = any(item and item["kind"] == "analyst" for item in opening.values())
+    for i, row in enumerate(scenario.years, start=1):
+        inputs = {}
+        for name in (*DRIVERS, "growth") if scenario.revenue_method == "manual" else DRIVERS:
+            manual = getattr(row, name)
+            item = evidence(manual, "analyst", scenario.source) if manual is not None else defaults.get(name)
+            if item is None:
+                missing.append(f"Year {i}: {name}")
+            elif item["kind"] == "analyst":
+                uses_analyst = True
+            inputs[name] = item
+        annual.append(inputs)
+    forecast = None
+    statistical = None
+    if scenario.revenue_method == "statistical" and opening["opening_revenue"]:
+        try:
+            history_has_anchor = float(frame["Revenue"].iloc[-1]) == opening["opening_revenue"]["value"]
+            if not history_has_anchor:
+                raise ValueError("The statistical forecast requires the same revenue anchor as the financial model.")
+            estimates, _ = ForecastEngine(frame).forecast(horizon=request.horizon)
+            if int(estimates.iloc[0]["Fiscal Year"]) != int(request.anchor_end[:4]) + 1:
+                raise ValueError("Statistical forecast periods do not align with the selected annual anchor.")
+            forecast = estimates["Forecast Revenue"].tolist()
+            statistical = {"kind": "statistical_forecast", "source": "CFIE ForecastEngine",
+                           "model": str(estimates.iloc[0]["Model"]), "values": forecast}
+        except (ValueError, TypeError) as error:
+            missing.append(str(error))
+    rows = [] if missing else project(int(request.anchor_end[:4]), opening["opening_revenue"]["value"],
+                                     opening["opening_working_capital"]["value"],
+                                     [{name: item["value"] for name, item in inputs.items()} for inputs in annual],
+                                     forecast=forecast)
+    if not missing and any(row["ebit"] < 0 and inputs["tax_rate"]["value"] > 0
+                           and inputs["tax_rate"]["kind"] != "analyst"
+                           for row, inputs in zip(rows, annual, strict=True)):
+        missing.append("A projected operating loss requires an explicit analyst tax assumption.")
+        rows = []
+    warnings = (["Negative EBIT with a positive tax rate assumes an immediate operating tax benefit."]
+                if any(row["operating_tax"] < 0 for row in rows) else [])
+    return {"mode": "unavailable" if missing else "analyst-assisted" if uses_analyst else "automated",
+            "missing": missing, "warnings": warnings, "opening": opening, "drivers": annual,
+            "revenue_forecast": statistical, "rows": rows}

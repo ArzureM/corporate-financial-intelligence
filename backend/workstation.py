@@ -11,7 +11,8 @@ from pydantic import BaseModel, Field, model_validator
 
 from backend.company_directory import DEFAULTS, directory, seconds
 from backend.data import ROOT, get_company, normalize, resolve
-from backend.public_api import PublicAdmission, cors_origins
+from backend.public_api import PublicAdmission, cors_origins, projection_body_limit
+from backend.projection import ProjectionRequest, readiness, run_model
 from src.sec_client import SECClient
 from src.benchmark_engine import BenchmarkEngine
 from src.financial_processor import FinancialProcessor
@@ -28,11 +29,12 @@ app = FastAPI(title="Corporate Financial Intelligence API", version="2.0.0",
               docs_url=None if PUBLIC else "/docs", redoc_url=None if PUBLIC else "/redoc",
               openapi_url=None if PUBLIC else "/openapi.json")
 if PUBLIC:
-    app.middleware("http")(PublicAdmission())
+    app.middleware("http")(PublicAdmission(allow_projections=True))
+app.middleware("http")(projection_body_limit)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins(PUBLIC),
-    allow_methods=["GET"], allow_headers=[], expose_headers=["Retry-After"],
+    allow_methods=["GET", "POST"], allow_headers=["Content-Type"], expose_headers=["Retry-After"],
 )
 DATE = "Fiscal Period End"
 STATEMENTS = {
@@ -225,6 +227,22 @@ def modeling_validation(ticker: str, period: Literal["annual", "quarter"] = "ann
     rows = validate_periods(engine.modeling, period, 5) if engine else []
     return {"period": period, "rows": rows,
             "notice": None if rows else "Filing contexts are unavailable for these checks."}
+
+
+@app.get("/api/company/{ticker}/projections")
+def projection_readiness(ticker: str):
+    company = resolve(ticker)
+    return readiness(get_company(ticker, require_period_contexts=True), company)
+
+
+@app.post("/api/company/{ticker}/projections")
+def projections(ticker: str, inputs: ProjectionRequest):
+    company = resolve(ticker)
+    frame = get_company(ticker, require_period_contexts=True)
+    try:
+        return run_model(frame, company, inputs)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
 
 
 @app.get("/api/company/{ticker}/ratios")

@@ -16,6 +16,8 @@ from src.sec_client import SECClient
 from src.benchmark_engine import BenchmarkEngine
 from src.financial_processor import FinancialProcessor
 from src.forecast_engine import ForecastEngine
+from src.modeling_metrics import METRICS as MODELING_METRICS
+from src.modeling_validation import validate_periods
 from src.insights_engine import InsightsEngine
 from src.ratio_engine import RatioEngine
 from src.scenario_engine import ScenarioEngine
@@ -181,26 +183,48 @@ def financials(ticker: str, years: Years = 10, section: Section | None = None):
 
 
 @app.get("/api/company/{ticker}/period-statements")
-def period_statements(ticker: str, period: Literal["quarter", "ttm"], section: Section,
+def period_statements(ticker: str, period: Literal["annual", "quarter", "ttm"], section: Section,
                       limit: Annotated[int, Query(ge=1, le=20)] = 5,
-                      format: Literal["json", "csv"] = "json"):
+                      format: Literal["json", "csv"] = "json",
+                      scope: Literal["standard", "modeling"] = "standard"):
+    if period == "annual" and scope != "modeling":
+        raise HTTPException(422, "Use the annual financials route or request modeling scope.")
     frame = get_company(ticker, require_period_contexts=True)
     engine = frame.attrs.get("period_statements")
     metrics = [*STATEMENTS[section], *industry_fields(frame, section)]
+    definitions = None
+    if scope == "modeling":
+        engine = engine.modeling if engine else None
+        definitions = {name: spec.definition for name, spec in MODELING_METRICS.items() if spec.section == section}
+        metrics = list(definitions)
     rows = engine.rows(period, metrics, limit) if engine else []
-    notice = None if rows else "Quarterly filing contexts are unavailable for this source."
+    notice = None if rows else ("Modeling filing contexts are unavailable for this source."
+                                if definitions is not None else "Quarterly filing contexts are unavailable for this source.")
     if format == "csv":
         export = [
             {"Period": period, "Start": row["start"], DATE: row["end"], "Fiscal Quarter": row["quarter"],
-             "Metric": metric, "Value (USD)": cell["value"], "Status": cell["status"],
-             "Provenance": json.dumps(cell, ensure_ascii=True)}
+             "Metric": metric, "Status": cell["status"], "Provenance": json.dumps(cell, ensure_ascii=True),
+             **({"Value": cell["value"], "Unit": cell["unit"]} if scope == "modeling"
+                 else {"Value (USD)": cell["value"]})}
             for row in rows for metric, cell in row["cells"].items()
         ]
         columns = ["Period", "Start", DATE, "Fiscal Quarter", "Metric", "Value (USD)", "Status", "Provenance"]
+        if scope == "modeling":
+            columns[5:6] = ["Value", "Unit"]
         return Response(pd.DataFrame(export, columns=columns).to_csv(index=False), media_type="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="{normalize(ticker)}-{section}-{period}.csv"'})
     return {"period": period, "source": frame.attrs.get("source"), "source_mode": frame.attrs.get("source_mode"),
-            "fetched_at": frame.attrs.get("fetched_at"), "notice": notice, "rows": rows}
+            "fetched_at": frame.attrs.get("fetched_at"), "notice": notice, "rows": rows,
+            **({"definitions": definitions} if definitions is not None else {})}
+
+
+@app.get("/api/company/{ticker}/validation/modeling")
+def modeling_validation(ticker: str, period: Literal["annual", "quarter"] = "annual"):
+    frame = get_company(ticker, require_period_contexts=True)
+    engine = frame.attrs.get("period_statements")
+    rows = validate_periods(engine.modeling, period, 5) if engine else []
+    return {"period": period, "rows": rows,
+            "notice": None if rows else "Filing contexts are unavailable for these checks."}
 
 
 @app.get("/api/company/{ticker}/ratios")

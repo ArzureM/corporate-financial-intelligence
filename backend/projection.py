@@ -11,7 +11,7 @@ from src.forecast_engine import ForecastEngine
 from src.projection_engine import DRIVERS, FORMULAS, project
 
 SPECIALIZED = {"bank", "insurance", "real estate"}
-REVIEWED = frozenset("320193 789019 1652044 1018724 1326801 18230 909832 93410 1045810 1318605 1403161 104169 34088".split())
+REVIEWED = frozenset("320193 789019 1652044 1018724 1326801 909832 93410 1045810 1318605 1403161 104169 34088".split())
 WC_ASSETS = ("Trade Receivables", "Inventory", "Prepaid Expenses")
 WC_LIABILITIES = ("Trade Payables", "Accrued Liabilities", "Current Contract Liabilities")
 FIELD_NAMES = ("Revenue", "Operating Income", "Pretax Income", "Income Tax Expense",
@@ -142,7 +142,8 @@ def baseline_inputs(history, company):
         return all(history[name]["verified"] for name in names)
 
     def historical_ratio(numerator, denominator, *, nonnegative=False):
-        if not usable(numerator, denominator):
+        if (not usable(numerator, denominator)
+                or fact_accessions(history[numerator]["fact"]) != fact_accessions(history[denominator]["fact"])):
             return None
         top, bottom = [history[name]["value"] for name in (numerator, denominator)]
         if bottom <= 0 or (nonnegative and top < 0):
@@ -175,7 +176,9 @@ def baseline_inputs(history, company):
 
 
 def eligibility(frame, company):
-    if frame.attrs.get("industry_profile") in SPECIALIZED or company.ticker in {"JPM", "UNH", "O"}:
+    if company.cik.lstrip("0") == "18230":
+        return "Consolidated Caterpillar includes financing operations. A nonfinancial segment basis is required."
+    if frame.attrs.get("industry_profile") in SPECIALIZED or company.cik.lstrip("0") in {"19617", "731766", "726728"}:
         return "This issuer requires a specialized financial or real-estate methodology."
     if company.cik.lstrip("0") not in REVIEWED or frame.attrs.get("predecessor"):
         return "General corporate modeling is limited to reviewed issuer scopes."
@@ -206,6 +209,7 @@ def run_model(frame, company, request):
         for name in SCENARIOS:
             scenarios[name] = run_scenario(frame, request, getattr(request, name), state)
     return {**state, "ticker": company.ticker, "horizon": request.horizon, "formulas": FORMULAS,
+            "methodology_version": "cfie-fcff-1", "units": {"amounts": "USD", "rates": "decimal fraction"},
             "scenarios": scenarios, "assumptions": request.model_dump()}
 
 

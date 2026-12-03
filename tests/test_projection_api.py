@@ -55,6 +55,7 @@ def test_endpoints_preserve_provenance_and_block_missing_or_incompatible_inputs(
         assert client.post(path, content="invalid").status_code == 415
         assert client.post(path.replace("AAPL", "JPM"), json=inputs).json()["blocked"]
         assert client.post(path.replace("AAPL", "O"), json=inputs).json()["blocked"]
+        assert client.post(path.replace("AAPL", "CAT"), json=inputs).json()["blocked"]
         assert client.post(path.replace("AAPL", "NVDA"), json=inputs).status_code == 200
 
 

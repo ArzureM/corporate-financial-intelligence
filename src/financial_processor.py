@@ -89,11 +89,11 @@ class FinancialProcessor:
             return "real estate"
         return "general"
 
-    def observations(self, tags, stock=False, *, all_periods=False):
+    def observations(self, tags, stock=False, *, all_periods=False, unit="USD"):
         records = []
         forms = self.ANNUAL_FORMS | {"10-Q", "10-Q/A"} if all_periods else self.ANNUAL_FORMS
         for priority, tag in enumerate(tags):
-            for entry in self.facts.get(tag, {}).get("units", {}).get("USD", []):
+            for entry in self.facts.get(tag, {}).get("units", {}).get(unit, []):
                 if entry.get("form") not in forms:
                     continue
                 if not all(entry.get(key) for key in ("end", "filed")):
@@ -113,6 +113,8 @@ class FinancialProcessor:
                     days = (end - start).days
                     if 350 <= days <= 380 and entry["form"] in self.ANNUAL_FORMS:
                         kind = "annual"
+                    elif all_periods and unit == "shares" and 350 <= days <= 380:
+                        kind = "reported-twelve-month"
                     elif all_periods and 69 <= days <= 109:
                         kind = "quarter"
                     elif all_periods and 150 <= days <= 218:
@@ -138,7 +140,7 @@ class FinancialProcessor:
                     "derived": False,
                 })
                 if all_periods:
-                    records[-1].update(kind=kind, fp=entry.get("fp"))
+                    records[-1].update(kind=kind, fp=entry.get("fp"), unit=unit)
         return records
 
     @staticmethod

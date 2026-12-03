@@ -273,3 +273,7 @@ tbody tr:hover, tbody tr:focus-within { background: #eaf2fb; }
   .report-body { columns: 1; }
   .report-body a { color: black; }
 }
+
+.financial-modeling .table-scroll input { width: 90px; }
+.financial-modeling .controls label { flex-wrap: wrap; max-width: 100%; }
+.financial-modeling .controls input { max-width: 100%; }

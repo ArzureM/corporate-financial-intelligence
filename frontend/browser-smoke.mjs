@@ -45,7 +45,7 @@ try {
   assert.deepEqual(startup.sort(), ['financials', 'forecast', 'insights', 'overview', 'validation']
     .map(resource => '/api/company/AAPL/' + resource))
   await page.getByRole('columnheader', { name: 'Forecasting model' }).waitFor()
-  assert.equal(await page.getByRole('navigation', { name: 'Research pages' }).getByRole('link').count(), 8)
+  assert.equal(await page.getByRole('navigation', { name: 'Research pages' }).getByRole('link').count(), 9)
   const overviewSections = await page.locator('.overview-content h2').allTextContents()
   assert.deepEqual(overviewSections, ['Financial summary', 'Historical financials', 'Financial performance commentary', 'Revenue forecast preview', 'Filing coverage and verification'])
   await page.getByLabel('Annual history').selectOption('3')
@@ -218,6 +218,37 @@ try {
   await page.unroute('**/api/company/AAPL/overview?*')
   await page.getByRole('button', { name: 'Retry request' }).click()
   await text('$478.83B')
+  await nav('Financial modeling').click()
+  await page.getByLabel('Forecast years').selectOption('1')
+  await page.getByText('Historical opening overrides', { exact: true }).click()
+  await page.getByLabel('Opening revenue (USD millions)').fill('100')
+  await page.getByLabel('Opening revenue source').fill('Synthetic browser revenue')
+  await page.getByLabel('Opening operating working capital (USD millions)').fill('0')
+  await page.getByLabel('Opening operating working capital source').fill('Synthetic browser opening zero')
+  await page.getByLabel('Revenue method').selectOption('manual')
+  await page.getByLabel('Base assumption source').fill('Synthetic browser rates')
+  for (const [input, value] of [
+    ['Revenue growth', '0'], ['Operating margin', '20'], ['Tax rate', '25'],
+    ['D&A / revenue', '5'], ['Gross CapEx / revenue', '10'], ['Operating working capital / revenue', '0'],
+  ]) await page.getByLabel(input + ' year 1', { exact: true }).fill(value)
+  await page.getByRole('button', { name: 'Calculate scenarios' }).click()
+  await page.getByRole('heading', { name: 'Base projected operating financials' }).waitFor()
+  await page.getByText('Analyst-assisted · Analyst annual growth where supplied', { exact: true }).waitFor()
+  await page.getByRole('img', { name: /Base by Year/ }).waitFor()
+  const [modelDownload] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export model JSON' }).click()])
+  assert.equal(modelDownload.suggestedFilename(), 'AAPL-financial-model.json')
+  const stream = await modelDownload.createReadStream()
+  const chunks = []
+  for await (const bytes of stream) chunks.push(bytes)
+  const exported = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  assert.equal(exported.scenarios.base.rows[0].fcff, 10_000_000)
+  assert.equal(exported.scenarios.base.opening.opening_working_capital.value, 0)
+  assert.equal(exported.scenarios.base.drivers[0].growth.source, 'Synthetic browser rates')
+  assert.match(exported.formulas.fcff, /NOPAT/)
+  await page.getByRole('button', { name: 'Reset model' }).click()
+  assert.equal(await page.getByLabel('Forecast years').inputValue(), '5')
+  assert.equal(await page.getByRole('button', { name: 'Export model JSON' }).count(), 0)
+
   const views = {
     overview: 'Revenue and earnings',
     statements: 'Income statement',
@@ -225,6 +256,7 @@ try {
     benchmark: 'Peer comparison',
     forecast: 'Annual revenue forecast',
     scenarios: 'Scenario assumptions',
+    modeling: 'Financial modeling',
     reports: 'Annual research report',
     quality: 'Fiscal periods and XBRL provenance',
   }
@@ -279,7 +311,7 @@ try {
     await page.getByRole('button', { name: 'Remove from watchlist' }).waitFor()
     for (const [view, heading] of Object.entries(views)) {
       await nav(({ overview: 'Company overview', statements: 'Financial statements', ratios: 'Financial ratios',
-        benchmark: 'Peer benchmarking', forecast: 'Revenue forecasting', scenarios: 'Scenario analysis',
+        benchmark: 'Peer benchmarking', forecast: 'Revenue forecasting', scenarios: 'Scenario analysis', modeling: 'Financial modeling',
         reports: 'Research reports', quality: 'Data quality' })[view]).click()
       await page.getByRole('heading', { name: heading, exact: true }).first().waitFor()
       assert.equal(await page.locator('main [role=alert]').count(), 0, 'NVDA ' + view)
@@ -302,7 +334,7 @@ try {
   console.log('Dynamic directory search, keyboard selection and ' +
     (process.env.CFI_BROWSER_DYNAMIC_DATA === '1' ? 'cached issuer watchlist and peer selection' : 'offline unavailable-data state') + ' passed.')
   assert.deepEqual(errors, [])
-  console.log('Browser smoke passed: eight views × five companies, all views at six widths, overview section order, annual history, common size, indexed peers, report print, downloads, keyboard search, watchlist, custom scenario, freshness, error and retry.')
+  console.log('Browser smoke passed: nine views × five companies, all views at six widths, overview section order, annual history, common size, indexed peers, report print, downloads, keyboard search, watchlist, custom scenario, freshness, error and retry.')
   if (captures.length) console.log('Captured ' + captures.join(', '))
 } finally {
   await browser.close()

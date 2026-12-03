@@ -7,6 +7,7 @@ import { Benchmark, DataQuality, ForecastPage, Overview, RatioPage, ScenarioPage
 import './styles.css'
 
 const Reports = lazy(() => import('./report'))
+const FinancialModeling = lazy(() => import('./financial-modeling'))
 
 const pages = {
   overview: { label: 'Company overview', short: 'Overview' },
@@ -15,6 +16,7 @@ const pages = {
   benchmark: { label: 'Peer benchmarking', short: 'Peers' },
   forecast: { label: 'Revenue forecasting', short: 'Forecast' },
   scenarios: { label: 'Scenario analysis', short: 'Scenarios' },
+  modeling: { label: 'Financial modeling', short: 'Modeling' },
   reports: { label: 'Research reports', short: 'Reports' },
   quality: { label: 'Data quality', short: 'Quality' },
 }
@@ -177,6 +179,7 @@ function App() {
       case 'ratios': return <RatioPage ticker={ticker} peers={peerOptions} />
       case 'forecast': return <ForecastPage ticker={ticker} />
       case 'scenarios': return <ScenarioPage ticker={ticker} />
+      case 'modeling': return <FinancialModeling ticker={ticker} />
       case 'reports': return <Reports ticker={ticker} latest={overview.data} />
       case 'quality': return <DataQuality ticker={ticker} />
     }

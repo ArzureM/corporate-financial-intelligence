@@ -107,3 +107,42 @@ def test_automated_scenario_requires_audited_exact_period_inputs(monkeypatch):
     assert base["rows"][0]["fcff"] == pytest.approx(revenue*.15*.75 + revenue*.05 - revenue*.07 - (revenue*.02 - 2))
     frame.attrs["source_mode"] = "stale"
     assert projection.run_model(frame, directory.get().get("AAPL"), inputs)["scenarios"]["base"]["mode"] == "unavailable"
+
+@pytest.mark.parametrize("ticker", ["AAPL", "COST", "NVDA"])
+def test_independent_five_year_filing_anchored_reference_models(ticker, monkeypatch):
+    import csv
+    from pathlib import Path
+
+    rows = [row for row in csv.DictReader((Path(__file__).parent / "fixtures" / "phase2a-reference-models.csv").open())
+            if row["ticker"] == ticker]
+    reference = rows[0]
+    close = reference["period_end"]
+    revenue = float(reference["opening_revenue"]) * 1e6
+    frame = pd.DataFrame({"Revenue": [revenue]}, index=pd.to_datetime([close]))
+    monkeypatch.setattr(workstation, "get_company", lambda *args, **kwargs: frame)
+    case = {
+        "anchor_end": close, "horizon": 5,
+        "opening_revenue": {"value": revenue, "source": reference["filing"]},
+        "opening_working_capital": {"value": float(reference["opening_working_capital"]) * 1e6,
+                                    "source": "Explicit illustrative assumption (USD millions)"},
+    }
+    for name in projection.SCENARIOS:
+        case[name] = {"revenue_method": "manual", "source": "Independent illustrative reference assumptions",
+                      "years": [{field: float(row[field]) for field in ("growth", *projection.DRIVERS)}
+                                for row in rows if row["scenario"] == name]}
+    with TestClient(workstation.app) as client:
+        response = client.post(f"/api/company/{ticker}/projections", json=case)
+    assert response.status_code == 200
+    model = response.json()
+    assert model["methodology_version"] == "cfie-fcff-1"
+    assert model["units"]["amounts"] == "USD"
+    for name in projection.SCENARIOS:
+        result = model["scenarios"][name]
+        assert result["mode"] == "analyst-assisted"
+        assert result["missing"] == []
+        assert result["opening"]["opening_revenue"]["source"] == reference["filing"]
+        assert result["opening"]["opening_revenue"]["value"] == revenue
+        for actual, expected in zip(result["rows"], (r for r in rows if r["scenario"] == name), strict=True):
+            assert actual["year"] == int(expected["year"])
+            for field in model["formulas"]:
+                assert actual[field] == pytest.approx(float(expected[field]) * 1e6, rel=0, abs=.01)

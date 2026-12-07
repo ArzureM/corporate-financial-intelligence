@@ -281,6 +281,32 @@ tbody tr:hover, tbody tr:focus-within { background: #eaf2fb; }
   .chart-data, .table-scroll-hint { display: none; }
 }
 
-.financial-modeling .table-scroll input { width: 90px; }
+.financial-modeling .table-scroll input { width: 90px; scroll-margin-inline-start: 9rem; }
 .financial-modeling .controls label { flex-wrap: wrap; max-width: 100%; }
 .financial-modeling .controls input { max-width: 100%; }
+.financial-modeling input:not([type]) { min-height: 32px; padding: 4px 9px; border: 1px solid #bac6d2; border-radius: 2px; }
+.model-readiness { margin-block: 8px; }
+.model-gaps { padding: 8px 10px; background: var(--secondary); }
+.model-gaps ul { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.model-gaps li { overflow-wrap: anywhere; }
+.model-jump { color: var(--accent); background: none; border: 0; padding: 3px 0; text-align: left; text-decoration: underline; }
+.model-opening-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; }
+.model-opening-fields label { display: grid; gap: 4px; margin-block: 7px 3px; color: var(--muted); }
+.model-opening-fields input { width: min(100%, 26rem); }
+.model-opening-fields input[type="number"] { width: min(100%, 10rem); }
+.model-field-error { display: block; color: #a73030; font-size: 12px; white-space: normal; }
+.financial-modeling input[aria-invalid="true"] { border-color: #a73030; }
+.model-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; padding: 8px 0; background: #fff; }
+.model-actions [role="status"] { color: var(--muted); }
+.model-actions .status-error { padding: 0; }
+.model-actions button[type="submit"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.model-actions button[aria-disabled="true"] { opacity: .65; cursor: wait; }
+.model-result-gaps { padding-left: 18px; list-style: disc; }
+
+@media (max-width: 680px) {
+  .financial-modeling .model-opening-fields { grid-template-columns: minmax(0, 1fr); }
+  .financial-modeling .statement-sheet .table-scroll th:first-child { min-width: 0; white-space: normal; max-width: 9rem; }
+  .financial-modeling .model-jump { min-height: 28px; }
+  .model-actions { position: sticky; bottom: 0; z-index: 3; border-top: 1px solid var(--border); }
+  .financial-modeling input { scroll-margin-bottom: 80px; }
+}

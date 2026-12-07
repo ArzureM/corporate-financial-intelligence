@@ -1,7 +1,7 @@
 import { lazy, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiUrl, companyPath, useApi } from './api'
-import { DataTable, money, Panel, Status } from './components'
+import { DataTable, money, Panel, ScrollTable, Status } from './components'
 
 const Chart = lazy(() => import('./chart'))
 const scenarios = ['base', 'optimistic', 'pessimistic'] as const
@@ -18,12 +18,13 @@ const outputs = [
   ['change_working_capital', 'Change in working capital'], ['fcff', 'Unlevered FCFF'],
 ] as const
 
-type Evidence = { value: number | null; kind: string; source: string | null; verified?: boolean; filing_url?: string }
+type Evidence = { value: number | null; kind: string; source: string | null; verified?: boolean; filing_url?: string; fact?: { derived?: boolean } }
 type Readiness = {
   anchor_end: string; history: Record<string, Evidence>; defaults: Record<string, Evidence | null>;
   missing: string[]; blocked: string | null; mode: string; tax_notice: string;
 }
 type Draft = { revenue_method: 'manual' | 'statistical'; source: string; years: Record<string, string>[] }
+type ApiIssue = { loc: (string | number)[]; msg: string; ctx?: { ge?: number; le?: number } }
 type Result = {
   scenarios: Record<Scenario, {
     mode: string; rows: (Record<typeof outputs[number][0], number> & { year: number })[];
@@ -35,6 +36,36 @@ type Result = {
 
 const label = (name: string) => name.charAt(0).toUpperCase() + name.slice(1)
 const fieldName = (name: string) => drivers.find(([key]) => key === name)?.[1] || label(name.replaceAll('_', ' '))
+const openingFields = [
+  ['revenue', 'revenueSource', 'opening_revenue', 'Opening revenue'],
+  ['workingCapital', 'workingCapitalSource', 'opening_working_capital', 'Opening operating working capital'],
+] as const
+const fieldId = (location: (string | number)[]) => 'model-' + location.join('-')
+function focusModelInput(form: HTMLFormElement | null, id: string) {
+  const field = document.getElementById(id)
+  if (!field || !form?.contains(field)) return
+  const section = field.closest('details')
+  if (section) section.open = true
+  field.focus()
+}
+
+function explainIssue(issue: ApiIssue) {
+  const bound = issue.ctx?.ge ?? issue.ctx?.le
+  if (bound === undefined) return issue.msg
+  const direction = issue.ctx?.ge !== undefined ? 'or more' : 'or less'
+  if (issue.loc.includes('years')) return `Enter a rate of ${bound * 100}% ${direction}.`
+  if (issue.loc.at(-1) === 'value') return `Enter ${bound / 1e6} USD millions ${direction}.`
+  return issue.msg
+}
+
+const describeInput = (item: Evidence | null | undefined) => {
+  if (item?.value == null) return 'Missing'
+  const kind = item.kind === 'analyst' ? 'Analyst override'
+    : item.kind === 'derived_historical' || item.fact?.derived ? 'Derived historical'
+    : item.fact?.derived === false ? 'Reported'
+    : label(item.kind.replaceAll('_', ' '))
+  return kind + (item.value === 0 ? ' · explicit zero' : '')
+}
 const emptyCase = (): Draft => ({ revenue_method: 'statistical', source: '', years: Array.from({ length: 5 }, () => ({})) })
 const emptyDrafts = () => ({ base: emptyCase(), optimistic: emptyCase(), pessimistic: emptyCase() })
 const serialize = (value: Draft, horizon: number) => ({
@@ -52,14 +83,57 @@ function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
   const [opening, setOpening] = useState({ revenue: '', revenueSource: '', workingCapital: '', workingCapitalSource: '' })
   const [result, setResult] = useState<Result>()
   const [error, setError] = useState('')
+  const [issues, setIssues] = useState<Record<string, string>>({})
   const [pending, setPending] = useState(false)
   const current = useRef<AbortController | null>(null)
+  const form = useRef<HTMLFormElement>(null)
+  const focusTarget = useRef<string | null>(null)
   useEffect(() => () => current.current?.abort(), [])
+
+  useEffect(() => {
+    const id = focusTarget.current
+    if (!id) return
+    focusTarget.current = null
+    focusModelInput(form.current, id)
+  }, [active, issues])
+
+  function resolveGap(gap: string) {
+    if (openingFields.some(([, , key]) => key === gap)) return fieldId([gap, 'value'])
+    const annual = /^Year (\d+): (\w+)$/.exec(gap)
+    if (annual) return fieldId([active, 'years', Number(annual[1]) - 1, annual[2]])
+    if (drivers.some(([key]) => key === gap)) {
+      const draft = drafts[active]
+      const missingYear = draft.years.slice(0, horizon).findIndex(year => !year[gap]?.trim())
+      return missingYear < 0 ? undefined : fieldId([active, 'years', missingYear, gap])
+    }
+    return undefined
+  }
+
+  function showIssues(next: Record<string, string>) {
+    const id = Object.keys(next)[0]
+    focusTarget.current = id
+    const scenario = scenarios.find(name => id.startsWith('model-' + name + '-'))
+    if (scenario) setActive(scenario)
+    setIssues(next)
+  }
+
+  function fieldFeedback(id: string, hint?: string) {
+    return {
+      id,
+      'aria-invalid': issues[id] ? true : undefined,
+      'aria-describedby': [hint, issues[id] && id + '-error'].filter(Boolean).join(' ') || undefined,
+    }
+  }
+
+  function issueText(id: string) {
+    return issues[id] && <span className="model-field-error" id={id + '-error'}>{issues[id]}</span>
+  }
 
   function clearResult() {
     current.current?.abort()
     setResult(undefined)
     setError('')
+    setIssues({})
     setPending(false)
   }
 
@@ -70,7 +144,35 @@ function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
 
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending) return
     clearResult()
+    const invalid: Record<string, string> = {}
+    for (const input of form.current?.querySelectorAll<HTMLInputElement>('input[type="number"]:invalid') ?? []) {
+      if (input.validity.badInput) invalid[input.id] = 'Enter a valid number.'
+    }
+    for (const [key, source, field] of openingFields) {
+      if (key === 'revenue' && opening[key].trim() && Number(opening[key]) <= 0) {
+        invalid[fieldId([field, 'value'])] = 'Enter an opening revenue greater than zero.'
+      }
+      if (opening[key].trim() && !opening[source].trim()) {
+        invalid[fieldId([field, 'source'])] = 'Describe the filing or analyst source for this amount.'
+      }
+    }
+    for (const name of scenarios) {
+      const values = serialize(drafts[name], horizon)
+      if (values.years.some(row => Object.keys(row).length) && !values.source) {
+        invalid[fieldId([name, 'source'])] = 'Describe the source for these analyst rates.'
+      }
+      if (values.revenue_method === 'manual') {
+        values.years.forEach((row, i) => {
+          if (row.growth === undefined) invalid[fieldId([name, 'years', i, 'growth'])] = 'Enter a growth rate for this year.'
+        })
+      }
+    }
+    if (Object.keys(invalid).length) {
+      showIssues(invalid)
+      return
+    }
     const controller = new AbortController()
     current.current = controller
     setPending(true)
@@ -86,20 +188,37 @@ function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
         signal: controller.signal,
       })
-      const payload = await response.json()
+      const payload = await response.json().catch(() => null)
+      if (controller.signal.aborted) return
       if (!response.ok) {
-        const detail = typeof payload.detail === 'string' ? payload.detail
-          : Array.isArray(payload.detail) ? payload.detail.map((item: { loc: string[]; msg: string }) =>
-            item.loc.slice(1).join(' · ') + ' ' + item.msg).join(' ') : 'Unable to calculate projections.'
-        throw new Error(detail)
+        if (Array.isArray(payload?.detail)) {
+          const messages: string[] = []
+          const fields: Record<string, string> = {}
+          for (const item of payload.detail as ApiIssue[]) {
+            const location = item.loc.slice(1)
+            const id = fieldId(location)
+            if (location.length > 1 && (scenarios.some(name => name === location[0])
+              || openingFields.some(([, , key]) => key === location[0]))) fields[id] = explainIssue(item)
+            else messages.push(item.msg)
+          }
+          if (Object.keys(fields).length) showIssues(fields)
+          if (messages.length) setError(messages.join(' '))
+          return
+        }
+        throw new Error(typeof payload?.detail === 'string' ? payload.detail
+          : 'Unable to calculate projections. Try again.')
       }
-      if (!controller.signal.aborted) setResult(payload as Result)
+      if (payload?.blocked) throw new Error(payload.blocked)
+      if (!scenarios.every(name => Array.isArray(payload?.scenarios?.[name]?.rows))) {
+        throw new Error('The financial service returned an incomplete response. Try again.')
+      }
+      setResult(payload as Result)
     } catch (failure) {
-      if (controller.signal.reason === 'timeout') setError('The projection request timed out.')
+      if (controller.signal.reason === 'timeout') setError('The projection request timed out. Try again.')
       else if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Unable to calculate projections.')
     } finally {
       window.clearTimeout(timer)
-      if (!controller.signal.aborted || controller.signal.reason === 'timeout') setPending(false)
+      if (current.current === controller) setPending(false)
     }
   }
 
@@ -113,6 +232,11 @@ function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
 
   const draft = drafts[active]
   const selected = result?.scenarios[active]
+  const missing = state.missing.filter(gap => {
+    const openingField = openingFields.find(([, , field]) => field === gap)
+    if (openingField) return !opening[openingField[0]].trim()
+    return !drivers.some(([key]) => key === gap) || !!resolveGap(gap)
+  })
   const chart = Array.from({ length: horizon }, (_, index) => ({
     Year: String(Number(state.anchor_end.slice(0, 4)) + index + 1),
     ...Object.fromEntries(scenarios.map(name => [label(name), result?.scenarios[name]?.rows[index]?.fcff ?? null])),
@@ -120,7 +244,17 @@ function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
 
   return <>
     <Panel title="Projection assumptions" className="statement-sheet" action={result && <button type="button" onClick={exportModel}>Export model JSON</button>}>
-      <form onSubmit={calculate}>
+      <form ref={form} onSubmit={calculate} noValidate>
+        <p className="model-readiness">Historical fiscal close {state.anchor_end} · {state.mode === 'automated' ? 'Automated inputs available' : 'Analyst inputs required'}</p>
+        {missing.length > 0 && <div className="model-gaps">
+          <p>Supply values where verified inputs are unavailable.</p>
+          <ul>{missing.map(gap => {
+            const id = resolveGap(gap)
+            return <li key={gap}>{id
+              ? <button type="button" className="model-jump" onClick={() => focusModelInput(form.current, id)}>{fieldName(gap)}</button>
+              : gap}</li>
+          })}</ul>
+        </div>}
         <div className="controls">
           <label>Forecast years <select value={horizon} onChange={event => { clearResult(); setHorizon(Number(event.target.value)) }}>
             {[1, 2, 3, 4, 5].map(year => <option key={year}>{year}</option>)}
@@ -130,19 +264,27 @@ function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
             setDrafts(emptyDrafts()); setHorizon(5); setActive('base')
           }}>Reset model</button>
         </div>
-        <details>
+        <details className="model-opening">
           <summary>Historical opening overrides</summary>
-          <div className="controls">{([
-            ['revenue', 'revenueSource', 'Opening revenue'],
-            ['workingCapital', 'workingCapitalSource', 'Opening operating working capital'],
-          ] as const).map(([key, source, title]) => <div key={key}>
-            <label>{title} (USD millions) <input type="number" step="any" value={opening[key]} onChange={event => {
-              clearResult(); setOpening({ ...opening, [key]: event.target.value })
-            }} /></label>
-            <label>{title} source <input required={opening[key] !== ''} maxLength={280} value={opening[source]} onChange={event => {
-              clearResult(); setOpening({ ...opening, [source]: event.target.value })
-            }} /></label>
-          </div>)}</div>
+          <p className="muted" id="opening-hint">Enter amounts in USD millions. Each override needs a filing reference or an analyst source description.</p>
+          <div className="model-opening-fields">{openingFields.map(([key, source, field, title]) => {
+            const valueId = fieldId([field, 'value'])
+            const sourceId = fieldId([field, 'source'])
+            return <div key={key}>
+              <label>{title} (USD millions)
+                <input {...fieldFeedback(valueId, 'opening-hint')} type="number" step="any" value={opening[key]} onChange={event => {
+                  clearResult(); setOpening({ ...opening, [key]: event.target.value })
+                }} />
+              </label>
+              {issueText(valueId)}
+              <label>{title} source
+                <input {...fieldFeedback(sourceId, 'opening-hint')} required={opening[key].trim() !== ''} maxLength={280} value={opening[source]} onChange={event => {
+                  clearResult(); setOpening({ ...opening, [source]: event.target.value })
+                }} />
+              </label>
+              {issueText(sourceId)}
+            </div>
+          })}</div>
         </details>
         <div className="controls" role="group" aria-label="Model scenarios">
           {scenarios.map(name => <button key={name} type="button" aria-pressed={active === name} onClick={() => setActive(name)}>{label(name)}</button>)}
@@ -151,25 +293,33 @@ function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
           <label>Revenue method <select value={draft.revenue_method} onChange={event => changeDraft({ revenue_method: event.target.value as Draft['revenue_method'] })}>
             <option value="statistical">CFIE statistical forecast</option><option value="manual">Analyst annual growth</option>
           </select></label>
-          <label>{label(active)} assumption source <input maxLength={280} value={draft.source} onChange={event => changeDraft({ source: event.target.value })} /></label>
+          <label>{label(active)} assumption source <input {...fieldFeedback(fieldId([active, 'source']), 'rates-hint')} maxLength={280} value={draft.source} onChange={event => changeDraft({ source: event.target.value })} /></label>
         </div>
-        <p className="note">Rates are percentages. Leave a rate blank to use a verified historical ratio when available. Enter 0 to use an explicit zero.</p>
-        <div className="table-scroll" tabIndex={0} aria-label="Scrollable projection assumptions">
+        {issueText(fieldId([active, 'source']))}
+        <p className="note" id="rates-hint">Enter rates as percentages and describe their source. Blank cells use a verified historical ratio when available. Enter 0 for an explicit zero.</p>
+        <ScrollTable label="Projection assumptions by year">
           <table><thead><tr><th scope="col">Assumption (%)</th>{draft.years.slice(0, horizon).map((_, i) =>
             <th scope="col" key={i}>Year {i + 1}</th>)}</tr></thead>
             <tbody>{drivers.filter(([key]) => key !== 'growth' || draft.revenue_method === 'manual').map(([key, title]) =>
               <tr key={key}><th scope="row">{title}</th>{draft.years.slice(0, horizon).map((row, index) => {
                 const historical = state.defaults[key]
-                return <td key={index}><input aria-label={title + ' year ' + (index + 1)}
+                const id = fieldId([active, 'years', index, key])
+                return <td key={index}><input {...fieldFeedback(id, 'rates-hint')} aria-label={title + ' year ' + (index + 1)}
                   type="number" step="any" value={row[key] ?? ''} placeholder={historical?.value == null ? '' : String(Math.round(historical.value * 10000) / 100)}
                   onChange={event => changeDraft({ years: draft.years.map((year, i) =>
-                    i === index ? { ...year, [key]: event.target.value } : year) })} /></td>
+                    i === index ? { ...year, [key]: event.target.value } : year) })} />{issueText(id)}</td>
               })}</tr>)}</tbody>
           </table>
+        </ScrollTable>
+        <details><summary>Tax assumptions and limitations</summary><p className="note">{state.tax_notice}</p></details>
+        <div className="model-actions">
+          <button type="submit" aria-disabled={pending}>Calculate scenarios</button>
+          {error && <Status error={error} />}
+          <span role="status">{pending ? 'Calculating scenarios…' : result
+            ? `${scenarios.filter(name => result.scenarios[name].rows.length).length} of ${scenarios.length} scenarios calculated.`
+            : Object.keys(issues).length ? 'Review the highlighted inputs.' : ''}</span>
         </div>
-        <div className="controls"><button type="submit" disabled={pending}>Calculate scenarios</button></div>
       </form>
-      {(pending || error) && <Status loading={pending} error={error} loadingText="Calculating scenarios…" />}
     </Panel>
     {result && <Panel title="Scenario comparison">
       <DataTable rows={scenarios.map(name => ({
@@ -181,15 +331,20 @@ function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
     </Panel>}
     {selected && <Panel title={label(active) + ' projected operating financials'}>
       <p>{label(selected.mode)} · {selected.revenue_forecast ? 'Statistical revenue forecast: ' + selected.revenue_forecast.model : 'Analyst annual growth where supplied'}</p>
-      {selected.missing.length > 0 && <ul>{selected.missing.map((gap, i) => <li key={i}>{fieldName(gap)}</li>)}</ul>}
+      {selected.missing.length > 0 && <ul className="model-result-gaps">{selected.missing.map(gap => {
+        const id = resolveGap(gap)
+        return <li key={gap}>{id
+          ? <button type="button" className="model-jump" onClick={() => focusModelInput(form.current, id)}>{gap.replace(/\w+$/, fieldName(gap.split(' ').at(-1)!))}</button>
+          : gap}</li>
+      })}</ul>}
       {selected.warnings.map(warning => <p key={warning}>{warning}</p>)}
       <DataTable rows={selected.rows} columns={[{ key: 'year', label: 'Fiscal year' },
         ...outputs.map(([key, name]) => ({ key, label: name, render: money }))]} />
       <details><summary>Input provenance and formulas</summary>
         <DataTable rows={[
-          ...Object.entries(selected.opening).map(([name, item]) => ({ year: 'Opening', name: fieldName(name), kind: item?.kind, source: item?.source })),
+          ...Object.entries(selected.opening).map(([name, item]) => ({ year: 'Opening', name: fieldName(name), kind: describeInput(item), source: item?.source })),
           ...selected.drivers.flatMap((drivers, i) => Object.entries(drivers).map(([name, item]) =>
-            ({ year: String(i + 1), name: fieldName(name), kind: item?.kind, source: item?.source }))),
+            ({ year: String(i + 1), name: fieldName(name), kind: describeInput(item), source: item?.source }))),
         ]} columns={[{ key: 'year', label: 'Year' }, { key: 'name', label: 'Input' },
           { key: 'kind', label: 'Input type' }, { key: 'source', label: 'Source or method' }]} />
         <ul>{Object.entries(result.formulas).map(([name, formula]) => <li key={name}>{fieldName(name)} = {formula}</li>)}</ul>
@@ -204,12 +359,10 @@ export default function FinancialModeling({ ticker }: { ticker: string }) {
   return <div className="content-grid financial-modeling">
     <Panel title="Financial modeling">
       {!state ? <Status {...status} /> : <>
-        <p>Historical fiscal close {state.anchor_end} · {state.blocked || (state.mode === 'automated' ? 'Automated inputs available' : 'Analyst inputs required')}</p>
-        {state.missing.length > 0 && <p className="note">Missing automated inputs: {state.missing.map(fieldName).join(', ')}.</p>}
-        <p className="note">{state.tax_notice}</p>
+        {state.blocked && <p>Historical fiscal close {state.anchor_end} · {state.blocked}</p>}
         <details><summary>Historical financial inputs</summary>
           <DataTable rows={Object.entries(state.history).map(([name, item]) => ({
-            name, amount: item.value, kind: item.verified ? 'Independently matched' : label(item.kind),
+            name, amount: item.value, kind: describeInput(item) + (item.verified ? ' · independently matched' : ''),
             source: item.source, url: item.filing_url,
           }))} columns={[{ key: 'name', label: 'Historical line item' }, { key: 'amount', label: 'USD', render: money },
             { key: 'kind', label: 'Evidence status' },

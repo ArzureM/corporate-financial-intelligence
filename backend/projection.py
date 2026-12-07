@@ -1,12 +1,13 @@
 """Resolve and trace inputs for the projection API."""
 import csv
-from functools import lru_cache
+from types import MappingProxyType
 from typing import Annotated, Literal
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.company_directory import ROOT
+from backend.derived_cache import RevisedFiles
 from src.forecast_engine import ForecastEngine
 from src.projection_engine import DRIVERS, FORMULAS, project
 
@@ -80,17 +81,15 @@ class ProjectionRequest(BoundedInput):
         return self
 
 
-@lru_cache(maxsize=1)
-def audit_references():
+def read_audit_references(modeling_audit, *sources):
     result = {}
-    with (ROOT / "docs" / "PHASE-1B-RECONCILIATION.csv").open(encoding="utf-8", newline="") as audit:
+    with modeling_audit.open(encoding="utf-8", newline="") as audit:
         for row in csv.DictReader(audit):
             if row["view"] == "annual" and row["result"] == "matched":
                 result[row["issuer"], row["period_end"], row["metric"]] = (
                     float(row["reference_value"]), float(row["reference_precision_tolerance"]), row["reference_filing_url"],
                     row["reference_accession_digits"],
                 )
-    sources = (ROOT / "research" / "filing_reference.csv", ROOT / "research" / "release-reconciliation.csv")
     for path in sources:
         with path.open(encoding="utf-8", newline="") as audit:
             for row in csv.DictReader(audit):
@@ -103,7 +102,16 @@ def audit_references():
                 result[row["ticker"], row.get("period_end", row.get("period")), "Revenue"] = (
                     amount, 0, url, url.split("/")[-2],
                 )
-    return result
+    return MappingProxyType(result)
+
+
+projection_audit = RevisedFiles(read_audit_references)
+
+
+def audit_references():
+    return projection_audit.get(ROOT / "docs" / "PHASE-1B-RECONCILIATION.csv",
+                                ROOT / "research" / "filing_reference.csv",
+                                ROOT / "research" / "release-reconciliation.csv")
 
 
 def fact_accessions(cell):
@@ -122,12 +130,13 @@ def historical_inputs(frame, company):
     latest = next((row for row in reversed(engine.modeling.annual) if row["end"].date().isoformat() == end), None) if engine else None
     cells = latest["cells"] if latest else {}
     history = {}
+    references = audit_references()
     for name in FIELD_NAMES:
         cell = cells.get(name, {})
         value = cell.get("value")
         if name == "Revenue" and value is None and pd.notna(frame.iloc[-1].get(name)):
             value = float(frame.iloc[-1][name])
-        reference = audit_references().get((company.ticker, end, name))
+        reference = references.get((company.ticker, end, name))
         accessions = fact_accessions(cell)
         verified = bool(reference and value is not None and abs(value - reference[0]) <= reference[1]
                         and accessions == {reference[3]} and frame.attrs.get("source_mode") != "stale")

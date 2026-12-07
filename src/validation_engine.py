@@ -11,7 +11,7 @@ class ValidationEngine:
         return self.df.isna().sum()
 
     def check_accounting_equation(self):
-        df = self.df
+        df = pd.DataFrame(self.df, copy=False)
 
         empty = pd.Series(index=df.index, dtype=float)
         consolidated = df.get("Consolidated Equity", empty)
@@ -28,7 +28,7 @@ class ValidationEngine:
             difference.isna() | tolerance.isna()
         )
 
-        provenance = df.attrs.get("provenance", {})
+        provenance = self.df.attrs.get("provenance", {})
         def reported_inputs(end):
             facts = provenance.get(pd.Timestamp(end).date().isoformat(), {})
             equity_metric = "Consolidated Equity" if pd.notna(consolidated.loc[end]) else "Shareholder Equity"

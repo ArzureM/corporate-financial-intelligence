@@ -3,6 +3,7 @@ import logging
 import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from itertools import count
 from threading import BoundedSemaphore, Lock
 from time import monotonic, time
 
@@ -21,6 +22,7 @@ _locks = [Lock() for _ in range(64)]
 _fetch_slots = BoundedSemaphore(seconds("CFI_SEC_CONCURRENCY", 4, maximum=4))
 _cache_lock = Lock()
 _cache = {}
+_revisions = count(1)
 logger = logging.getLogger(__name__)
 
 # The successor's 10-Q and the predecessor's 8-K document the continuity.
@@ -273,6 +275,9 @@ def get_company(ticker, *, require_period_contexts=False):
         frame.index = pd.DatetimeIndex(frame.index)
         frame = frame.sort_index()
         frame = label_company(frame, company)
+        # A revision identifies one normalized load, even when filing dates and
+        # retrieval labels are unchanged. The derived cache holds no frames.
+        frame.attrs["revision"] = next(_revisions)
         remember(cik, CacheEntry(frame, monotonic() + expiry, live_at,
                                  period_refresh_attempted=require_period_contexts and bool(identity)))
         return frame

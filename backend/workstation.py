@@ -1,16 +1,19 @@
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
+from types import MappingProxyType
 from typing import Annotated, Literal
 
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
 from backend.company_directory import DEFAULTS, directory, seconds
 from backend.data import ROOT, get_company, normalize, resolve
+from backend.derived_cache import AnnualResponseCache, RevisedFiles
 from backend.public_api import PublicAdmission, cors_origins, projection_body_limit
 from backend.projection import ProjectionRequest, readiness, run_model
 from src.sec_client import SECClient
@@ -82,6 +85,21 @@ class Company(BaseModel):
 
 
 PEER_LIMIT = seconds("CFI_MAX_PEERS", 8, maximum=16)
+annual_responses = AnnualResponseCache()
+
+
+def annual_json(frame, kind, parameters, payload):
+    revision = frame.attrs.get("revision")
+
+    def render():
+        return JSONResponse(payload()).body
+
+    if revision is None:
+        body = render()
+    else:
+        key = (frame.attrs["cik"], revision, kind, parameters)
+        body = annual_responses.get(key, render)
+    return Response(body, media_type="application/json")
 
 
 def audited_ticker(company):
@@ -120,9 +138,41 @@ def dated(frame):
     return frame.assign(**{DATE: pd.DatetimeIndex(frame.index).strftime("%Y-%m-%d")})
 
 
+def read_archive(path):
+    archive = pd.read_csv(path)
+    reports = {}
+    for company, rows in archive.groupby("company", sort=False):
+        status = rows["verification_status"]
+        reports[company] = (int(status.str.startswith("Match").sum()), int(status.eq("Difference").sum()),
+                            int(status.eq("Missing extracted baseline").sum()), rows.to_csv(index=False))
+    return MappingProxyType(reports), archive.iloc[:0].to_csv(index=False)
+
+
+def read_capture(path):
+    try:
+        capture = pd.read_csv(path)
+    except FileNotFoundError:
+        return MappingProxyType({})
+    reports = {}
+    if not capture.empty:
+        for company, rows in capture.groupby("company", sort=False):
+            status = rows["verification_status"]
+            reports[company] = (int(status.eq("Match").sum()),
+                                int(status.eq("Match (filing lines summed)").sum()),
+                                int(status.eq("Missing extracted baseline").sum()),
+                                JSONResponse(records(rows.loc[status.eq("Difference")])).body)
+    return MappingProxyType(reports)
+
+
+archived_reconciliation = RevisedFiles(read_archive)
+captured_reconciliation = RevisedFiles(read_capture)
+
+
 def statements_frame(frame, section, years):
     columns = (STATEMENTS[section] if section else METRICS) + industry_fields(frame, section)
-    result = frame.reindex(columns=columns).copy()
+    # Pandas operations deep-copy attrs. Do the arithmetic on an attrs-free
+    # numeric view and keep the original frame and its provenance intact.
+    result = pd.DataFrame(frame, copy=False).reindex(columns=columns)
     consecutive = pd.Series(frame.index, index=frame.index).diff().dt.days.between(350, 380)
     for metric in columns:
         result[f"{metric} YoY (%)"] = RatioEngine.growth(result[metric], consecutive)
@@ -167,21 +217,31 @@ def company_identity(ticker: str):
 @app.get("/api/company/{ticker}/overview")
 def overview(ticker: str):
     frame = get_company(ticker)
-    growth = statements_frame(frame, None, 1).filter(like=" YoY (%)")
-    return {**records(dated(frame.tail(1).join(growth)))[0], "Directory Name": resolve(ticker).name,
-            "Source": frame.attrs.get("source"),
-            "Source Origin": frame.attrs.get("source_origin"), "Source Mode": frame.attrs.get("source_mode"),
-            "Fetched At": frame.attrs.get("fetched_at"),
-            "CIK": frame.attrs.get("cik"), "Industry Profile": frame.attrs.get("industry_profile", "general")}
+    company = resolve(ticker)
+    source = {"Source": frame.attrs.get("source"), "Source Origin": frame.attrs.get("source_origin"),
+              "Source Mode": frame.attrs.get("source_mode"), "Fetched At": frame.attrs.get("fetched_at"),
+              "CIK": frame.attrs.get("cik"), "Industry Profile": frame.attrs.get("industry_profile", "general")}
+
+    def payload():
+        growth = statements_frame(frame, None, 1).filter(like=" YoY (%)")
+        latest = pd.DataFrame(frame, copy=False).tail(1).join(growth)
+        return {**records(dated(latest))[0], "Directory Name": company.name, **source}
+
+    return annual_json(frame, "overview", (company.ticker, company.name, *source.values()), payload)
 
 
 @app.get("/api/company/{ticker}/financials")
 def financials(ticker: str, years: Years = 10, section: Section | None = None):
     frame = get_company(ticker)
-    if section:
-        return records(statements_frame(frame, section, years))
-    growth = statements_frame(frame, None, years).filter(like=" YoY (%)")
-    return records(dated(frame.tail(years).join(growth)))
+
+    def payload():
+        statement = statements_frame(frame, section, years)
+        if section:
+            return records(statement)
+        growth = statement.filter(like=" YoY (%)")
+        return records(dated(pd.DataFrame(frame, copy=False).tail(years).join(growth)))
+
+    return annual_json(frame, "financials", (ticker.upper(), years, section), payload)
 
 
 @app.get("/api/company/{ticker}/period-statements")
@@ -303,11 +363,13 @@ def benchmark(tickers: Annotated[str | None, Query(max_length=336)] = None, year
             if error.status_code not in (422, 503):
                 raise
             return [{"Ticker": company.ticker, "Company": company.name, "Source": "Unavailable", "Availability": error.detail}]
-        return records(dated(frame.tail(years)).assign(
+        return records(dated(pd.DataFrame(frame, copy=False).tail(years)).assign(
             Source=frame.attrs.get("source"), **{"Source Mode": frame.attrs.get("source_mode"),
             "Fetched At": frame.attrs.get("fetched_at"), "Industry Profile": frame.attrs.get("industry_profile", "general")}))
 
     peer_workers = seconds("CFI_PEER_WORKERS", 4, maximum=4)
+    if peer_workers == 1 or len(selected) == 1:
+        return [row for company in selected.values() for row in load(company)]
     with ThreadPoolExecutor(max_workers=min(peer_workers, len(selected))) as executor:
         return [row for series in executor.map(load, selected.values()) for row in series]
 
@@ -317,23 +379,19 @@ def validation(ticker: str):
     company = resolve(ticker)
     baseline = audited_ticker(company)
     frame = get_company(ticker).tail(5)
-    statements = frame.reindex(columns=METRICS).replace([np.inf, -np.inf], np.nan)
+    statements = pd.DataFrame(frame, copy=False).reindex(columns=METRICS).replace([np.inf, -np.inf], np.nan)
     missing = int(statements.isna().sum().sum())
     checks = ValidationEngine(frame).check_accounting_equation()
     provenance = frame.attrs.get("provenance", {})
-    archive = pd.read_csv(ROOT / "research" / "financial_reconciliation.csv")
-    audit = archive.loc[archive["company"].eq(baseline)]
-    capture_path = ROOT / "research" / "captured_reconciliation.csv"
-    capture = pd.read_csv(capture_path) if capture_path.exists() else pd.DataFrame()
+    archive, _ = archived_reconciliation.get(ROOT / "research" / "financial_reconciliation.csv")
+    matched, differences, missing_baseline, _ = archive.get(baseline, (0, 0, 0, ""))
+    capture = captured_reconciliation.get(ROOT / "research" / "captured_reconciliation.csv")
     capture_summary = None
-    if not capture.empty and capture["company"].eq(baseline).any():
-        reviewed = capture.loc[capture["company"].eq(baseline)]
-        status = reviewed["verification_status"]
+    if baseline in capture:
+        reported, derived, capture_missing, capture_differences = capture[baseline]
         capture_summary = {
-            "reported_matches": int(status.eq("Match").sum()),
-            "derived_matches": int(status.eq("Match (filing lines summed)").sum()),
-            "missing_baseline": int(status.eq("Missing extracted baseline").sum()),
-            "differences": records(reviewed.loc[status.eq("Difference")]),
+            "reported_matches": reported, "derived_matches": derived,
+            "missing_baseline": capture_missing, "differences": json.loads(capture_differences),
         }
     predecessor = frame.attrs.get("predecessor")
     facts_cik = predecessor["cik"] if predecessor else company.cik
@@ -341,7 +399,7 @@ def validation(ticker: str):
         "ticker": company.ticker, "cik": facts_cik, "listing_cik": company.cik,
         "predecessor": predecessor, "periods": len(frame),
         "industry_profile": frame.attrs.get("industry_profile", "general"),
-        "has_archived_reconciliation": not audit.empty,
+        "has_archived_reconciliation": baseline in archive,
         "coverage": "partial" if missing else "extracted", "source": frame.attrs.get("source"),
         "source_origin": frame.attrs.get("source_origin"),
         "source_mode": frame.attrs.get("source_mode"), "fetched_at": frame.attrs.get("fetched_at"),
@@ -354,9 +412,7 @@ def validation(ticker: str):
         "independently_verified": False,
         "captured_reconciliation": capture_summary,
         "archived_reconciliation": {
-            "matched": int(audit["verification_status"].str.startswith("Match").sum()),
-            "differences": int(audit["verification_status"].eq("Difference").sum()),
-            "missing_baseline": int(audit["verification_status"].eq("Missing extracted baseline").sum()),
+            "matched": matched, "differences": differences, "missing_baseline": missing_baseline,
         },
         "period_details": [
             {"date": end.date().isoformat(),
@@ -370,11 +426,11 @@ def validation(ticker: str):
 
 @app.get("/api/company/{ticker}/reconciliation.csv")
 def reconciliation_report(ticker: str):
-    archive = pd.read_csv(ROOT / "research" / "financial_reconciliation.csv")
+    archive, empty = archived_reconciliation.get(ROOT / "research" / "financial_reconciliation.csv")
     company = resolve(ticker)
     ticker = company.ticker
-    report = archive.loc[archive["company"].eq(audited_ticker(company))]
-    return Response(report.to_csv(index=False), media_type="text/csv",
+    audit = archive.get(audited_ticker(company))
+    return Response(audit[3] if audit else empty, media_type="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="{ticker}-reconciliation.csv"'})
 
 

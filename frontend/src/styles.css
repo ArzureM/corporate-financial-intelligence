@@ -168,6 +168,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 
 .table-scroll { max-width: 100%; overflow: auto; }
 .table-scroll:focus-visible { outline-offset: -2px; }
+.table-scroll-hint { color: var(--muted); font-size: 12px; margin: 4px 0; }
+.table-scroll-hint span { color: var(--accent); margin-inline-end: 4px; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { white-space: nowrap; padding: 5px 9px; border-bottom: 1px solid var(--border); text-align: right; }
 th:first-child { text-align: left; }
@@ -176,7 +178,7 @@ tbody th { font-weight: 500; }
 tbody tr { background: #fff; }
 tbody tr:nth-child(even) { background: #f6f8fa; }
 tbody tr:hover, tbody tr:focus-within { background: #eaf2fb; }
-.table-scroll th:first-child { position: sticky; left: 0; }
+.table-scroll th:first-child { position: sticky; left: 0; z-index: 1; }
 .table-scroll tbody th { background: inherit; box-shadow: 1px 0 var(--border); }
 .statement-sheet td { min-width: 104px; }
 .statement-sheet tbody th { min-width: 132px; }
@@ -197,7 +199,7 @@ tbody tr:hover, tbody tr:focus-within { background: #eaf2fb; }
 .chart { background: #fff; padding-top: 4px; min-width: 0; }
 .chart-key { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 11px; font-size: 12px; color: var(--muted); }
 .chart-key span { display: inline-flex; align-items: center; gap: 5px; }
-.chart-key i { width: 13px; border-width: 0 0 2px; }
+.chart-key svg { flex: none; }
 .chart-unit { font-weight: 650; }
 .chart-cutoff { margin-inline-start: auto; }
 .chart-placeholder { display: grid; align-items: center; min-height: 215px; }
@@ -207,6 +209,9 @@ tbody tr:hover, tbody tr:focus-within { background: #eaf2fb; }
 .financial-tooltip strong { display: block; border-bottom: 1px solid #8393a5; margin-bottom: 4px; }
 .financial-tooltip dl div { display: flex; justify-content: space-between; gap: 16px; }
 .financial-tooltip dd { text-align: right; }
+.chart .chart-data { padding: 2px 0 5px; border-top: 0; font-size: 12px; }
+.chart-data summary { color: var(--accent); width: fit-content; }
+.chart-data[open] summary { margin-bottom: 5px; }
 
 .metrics div, .commentary div { border-bottom: 1px solid var(--border); padding: 5px 0; }
 .metrics div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 12px; }
@@ -265,6 +270,7 @@ tbody tr:hover, tbody tr:focus-within { background: #eaf2fb; }
   .commentary div { grid-template-columns: minmax(0, 1fr); gap: 1px; }
   .controls label { flex-wrap: wrap; max-width: 100%; }
   .report-body { columns: 1; }
+  .table-scroll th:first-child { white-space: normal; max-width: 9rem; }
 }
 @media print {
   @page { margin: 16mm; }
@@ -272,6 +278,7 @@ tbody tr:hover, tbody tr:focus-within { background: #eaf2fb; }
   .workspace, .research-document { padding: 0 !important; max-width: none !important; }
   .report-body { columns: 1; }
   .report-body a { color: black; }
+  .chart-data, .table-scroll-hint { display: none; }
 }
 
 .financial-modeling .table-scroll input { width: 90px; }

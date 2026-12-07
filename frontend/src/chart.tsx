@@ -22,6 +22,12 @@ export default function Chart({ data, keys, x, unit = 'USD B', dashed = [], bars
     : availablePatterns[solidAndPatterned.indexOf(key) % availablePatterns.length]
   const chartName = visible.join(', ') + ' by ' + x
   const valueUnit = unit === 'USD B' || unit === 'USD M' ? 'USD' : unit
+  const firstValue = data.flatMap(row => visible.map(key => row[key])).find(value => typeof value === 'number')
+  const isConstant = typeof firstValue === 'number'
+    && data.every(row => visible.every(key => typeof row[key] !== 'number' || row[key] === firstValue))
+  const padding = isConstant ? Math.abs(firstValue) * 0.1 || 1 : 0
+  const domain: [number | 'auto', number | 'auto'] = zero || bars.length ? [0, 'auto']
+    : isConstant ? [firstValue - padding, firstValue + padding] : ['auto', 'auto']
   const format = (value: number, tick = false) => unit === 'USD B' ? (tick ? currencyTick.format(value / 1e9) + 'B' : money(value))
     : unit === 'USD M' ? (tick ? currencyTick.format(value / 1e6) : number(value / 1e6)) + 'M'
     : (tick ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value) : number(value)) + (unit === 'index' ? '' : unit)
@@ -39,7 +45,7 @@ export default function Chart({ data, keys, x, unit = 'USD B', dashed = [], bars
       <ComposedChart accessibilityLayer={false} data={data} margin={{ top: 12, right: 13, bottom: 3, left: 0 }}>
         <CartesianGrid vertical={false} stroke={'#dfe6ed'} />
         <XAxis dataKey={x} tick={{ fill: axis, fontSize: 11 }} minTickGap={14} tickLine={false} axisLine={{ stroke: '#b7c2ce' }} />
-        <YAxis width={57} domain={zero || bars.length ? [0, 'auto'] : ['auto', 'auto']}
+        <YAxis width={57} domain={domain}
           tickFormatter={value => format(value, true)}
           tick={{ fill: axis, fontSize: 11 }} tickLine={false} axisLine={false} />
         {(zero || bars.length > 0) && <ReferenceLine y={0} stroke="#64758c" />}

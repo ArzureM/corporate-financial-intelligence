@@ -7,6 +7,8 @@ from typing import Annotated, Literal
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
@@ -16,6 +18,7 @@ from backend.data import ROOT, get_company, normalize, resolve
 from backend.derived_cache import AnnualResponseCache, RevisedFiles
 from backend.public_api import PublicAdmission, cors_origins, projection_body_limit
 from backend.projection import ProjectionRequest, readiness, run_model
+from backend.valuation import ValuationRequest, ValuationResult, value_company
 from src.sec_client import SECClient
 from src.benchmark_engine import BenchmarkEngine
 from src.financial_processor import FinancialProcessor
@@ -301,6 +304,25 @@ def projections(ticker: str, inputs: ProjectionRequest):
     frame = get_company(ticker, require_period_contexts=True)
     try:
         return run_model(frame, company, inputs)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_errors(request, error):
+    if request.url.path.endswith("/valuation"):
+        # Raw rejected inputs can include non-JSON numbers. Return field paths and messages only.
+        return JSONResponse({"detail": [{key: item[key] for key in ("loc", "msg", "type")}
+                                        for item in error.errors()]}, status_code=422)
+    return await request_validation_exception_handler(request, error)
+
+
+@app.post("/api/company/{ticker}/valuation")
+def valuation(ticker: str, inputs: ValuationRequest) -> ValuationResult:
+    company = resolve(ticker)
+    frame = get_company(ticker, require_period_contexts=True)
+    try:
+        return value_company(frame, company, inputs)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
 

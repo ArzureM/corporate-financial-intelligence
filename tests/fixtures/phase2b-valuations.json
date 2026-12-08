@@ -1,0 +1,1107 @@
+{
+  "AAPL": {
+    "request": {
+      "projection": {
+        "anchor_end": "2026-09-26",
+        "horizon": 3,
+        "opening_revenue": {
+          "value": 478834000000.0,
+          "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm"
+        },
+        "opening_working_capital": {
+          "value": -19153360000.0,
+          "source": "Hypothetical analyst assumptions for independent numerical verification."
+        },
+        "base": {
+          "revenue_method": "manual",
+          "source": "Hypothetical analyst assumptions for independent numerical verification.",
+          "years": [
+            {
+              "growth": 0.04,
+              "operating_margin": 0.3,
+              "tax_rate": 0.25,
+              "da_ratio": 0.03,
+              "capex_ratio": 0.04,
+              "working_capital_ratio": -0.04
+            },
+            {
+              "growth": 0.04,
+              "operating_margin": 0.3,
+              "tax_rate": 0.25,
+              "da_ratio": 0.03,
+              "capex_ratio": 0.04,
+              "working_capital_ratio": -0.04
+            },
+            {
+              "growth": 0.04,
+              "operating_margin": 0.3,
+              "tax_rate": 0.25,
+              "da_ratio": 0.03,
+              "capex_ratio": 0.04,
+              "working_capital_ratio": -0.04
+            }
+          ]
+        },
+        "optimistic": {
+          "revenue_method": "manual",
+          "source": "Hypothetical analyst assumptions for independent numerical verification.",
+          "years": [
+            {
+              "growth": 0.06,
+              "operating_margin": 0.31,
+              "tax_rate": 0.25,
+              "da_ratio": 0.03,
+              "capex_ratio": 0.04,
+              "working_capital_ratio": -0.04
+            },
+            {
+              "growth": 0.06,
+              "operating_margin": 0.31,
+              "tax_rate": 0.25,
+              "da_ratio": 0.03,
+              "capex_ratio": 0.04,
+              "working_capital_ratio": -0.04
+            },
+            {
+              "growth": 0.06,
+              "operating_margin": 0.31,
+              "tax_rate": 0.25,
+              "da_ratio": 0.03,
+              "capex_ratio": 0.04,
+              "working_capital_ratio": -0.04
+            }
+          ]
+        },
+        "pessimistic": {
+          "revenue_method": "manual",
+          "source": "Hypothetical analyst assumptions for independent numerical verification.",
+          "years": [
+            {
+              "growth": 0.01,
+              "operating_margin": 0.29,
+              "tax_rate": 0.25,
+              "da_ratio": 0.03,
+              "capex_ratio": 0.04,
+              "working_capital_ratio": -0.04
+            },
+            {
+              "growth": 0.01,
+              "operating_margin": 0.29,
+              "tax_rate": 0.25,
+              "da_ratio": 0.03,
+              "capex_ratio": 0.04,
+              "working_capital_ratio": -0.04
+            },
+            {
+              "growth": 0.01,
+              "operating_margin": 0.29,
+              "tax_rate": 0.25,
+              "da_ratio": 0.03,
+              "capex_ratio": 0.04,
+              "working_capital_ratio": -0.04
+            }
+          ]
+        }
+      },
+      "scenario": "base",
+      "wacc": {
+        "mode": "components",
+        "source": "Hypothetical analyst assumptions for independent numerical verification.",
+        "risk_free": 0.04,
+        "premium": 0.05,
+        "beta": 1.2,
+        "debt_cost": 0.06,
+        "tax": 0.25,
+        "equity": 750000000.0,
+        "debt": 200000000.0,
+        "preferred": 50000000.0,
+        "preferred_cost": 0.075
+      },
+      "bridge": {
+        "ticker": "AAPL",
+        "anchor_end": "2026-09-26",
+        "currency": "USD",
+        "share_basis": "period_end_common",
+        "source": "Hypothetical analyst assumptions for independent numerical verification.",
+        "cash": 30000000.0,
+        "nonoperating_assets": 10000000.0,
+        "debt": 200000000.0,
+        "preferred": 50000000.0,
+        "nci": 3000000.0,
+        "other_claims": 0,
+        "shares": 100000000.0
+      },
+      "terminal": {
+        "method": "growth",
+        "value": 0.025,
+        "source": "Hypothetical analyst assumptions for independent numerical verification."
+      },
+      "grid": {
+        "wacc_steps": 1,
+        "terminal_steps": 1,
+        "wacc_increment": 0.01,
+        "terminal_increment": 0.005
+      }
+    },
+    "rate": 0.08775,
+    "capm": 0.1,
+    "after_tax_cost": 0.045,
+    "weights": [
+      0.75,
+      0.2,
+      0.05
+    ],
+    "expected": {
+      "base": {
+        "factors": [
+          0.9193288899103654,
+          0.8451656078238248,
+          0.7769851600310961
+        ],
+        "flows": [
+          107833416800.0,
+          112146753472.0,
+          116632623610.88
+        ],
+        "discounted": [
+          99134375361.98575,
+          94782579063.63152,
+          90621817721.1462
+        ],
+        "terminal_metric": 116632623610.88,
+        "terminal_value": 1905154409580.1116,
+        "pv_terminal": 1480276703811.5515,
+        "pv_fcff": 284538772146.7635,
+        "enterprise_value": 1764815475958.315,
+        "terminal_share": 0.8387713752383911,
+        "equity_value": 1764602475958.315,
+        "per_share": 17646.02475958315,
+        "sensitivity": [
+          {
+            "wacc": 0.07775,
+            "terminal_input": 0.02,
+            "enterprise_value": 1935333222155.3206
+          },
+          {
+            "wacc": 0.07775,
+            "terminal_input": 0.025,
+            "enterprise_value": 2100141694494.8308
+          },
+          {
+            "wacc": 0.07775,
+            "terminal_input": 0.03,
+            "enterprise_value": 2299465030151.5156
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 0.02,
+            "enterprise_value": 1648882005734.4995
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 0.025,
+            "enterprise_value": 1764815475958.315
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 0.03,
+            "enterprise_value": 1900824005961.1458
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 0.02,
+            "enterprise_value": 1436132666043.428
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 0.025,
+            "enterprise_value": 1521688526304.5688
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 0.03,
+            "enterprise_value": 1619872557821.967
+          }
+        ]
+      },
+      "optimistic": {
+        "factors": [
+          0.9193288899103654,
+          0.8451656078238248,
+          0.7769851600310961
+        ],
+        "flows": [
+          114082200500.0,
+          120927132530.0,
+          128182760481.8
+        ],
+        "discounted": [
+          104879062744.19673,
+          102203453467.10966,
+          99596102666.17903
+        ],
+        "terminal_metric": 128182760481.8,
+        "terminal_value": 2093821983965.6575,
+        "pv_terminal": 1626868609288.1833,
+        "pv_fcff": 306678618877.4854,
+        "enterprise_value": 1933547228165.669,
+        "terminal_share": 0.8413906759503219,
+        "equity_value": 1933334228165.669,
+        "per_share": 19333.34228165669,
+        "sensitivity": [
+          {
+            "wacc": 0.07775,
+            "terminal_input": 0.02,
+            "enterprise_value": 2120876928299.6492
+          },
+          {
+            "wacc": 0.07775,
+            "terminal_input": 0.025,
+            "enterprise_value": 2302006395178.0405
+          },
+          {
+            "wacc": 0.07775,
+            "terminal_input": 0.03,
+            "enterprise_value": 2521068734701.1216
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 0.02,
+            "enterprise_value": 1806132858279.738
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 0.025,
+            "enterprise_value": 1933547228165.669
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 0.03,
+            "enterprise_value": 2083024692404.1418
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 0.02,
+            "enterprise_value": 1572387681713.9167
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 0.025,
+            "enterprise_value": 1666416144798.624
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 0.03,
+            "enterprise_value": 1774323347822.0334
+          }
+        ]
+      },
+      "pessimistic": {
+        "factors": [
+          0.9193288899103654,
+          0.8451656078238248,
+          0.7769851600310961
+        ],
+        "flows": [
+          100543169150.0,
+          101548600841.5,
+          102564086849.915
+        ],
+        "discounted": [
+          92432240082.7396,
+          85825384953.86531,
+          79690773434.52444
+        ],
+        "terminal_metric": 102564086849.915,
+        "terminal_value": 1675349625835.265,
+        "pv_terminal": 1301721797137.6504,
+        "pv_fcff": 257948398471.12936,
+        "enterprise_value": 1559670195608.7798,
+        "terminal_share": 0.8346134976500943,
+        "equity_value": 1559457195608.7798,
+        "per_share": 15594.571956087797,
+        "sensitivity": [
+          {
+            "wacc": 0.07775,
+            "terminal_input": 0.02,
+            "enterprise_value": 1709714559858.1067
+          },
+          {
+            "wacc": 0.07775,
+            "terminal_input": 0.025,
+            "enterprise_value": 1854643396639.0234
+          },
+          {
+            "wacc": 0.07775,
+            "terminal_input": 0.03,
+            "enterprise_value": 2029923822274.5828
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 0.02,
+            "enterprise_value": 1457720928407.881
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 0.025,
+            "enterprise_value": 1559670195608.7798
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 0.03,
+            "enterprise_value": 1679273015571.7385
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 0.02,
+            "enterprise_value": 1270541201695.9592
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 0.025,
+            "enterprise_value": 1345777086911.2197
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 0.03,
+            "enterprise_value": 1432117899833.5298
+          }
+        ]
+      }
+    }
+  },
+  "COST": {
+    "request": {
+      "projection": {
+        "anchor_end": "2026-08-30",
+        "horizon": 3,
+        "opening_revenue": {
+          "value": 303154000000.0,
+          "source": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830.htm"
+        },
+        "opening_working_capital": {
+          "value": 6063080000.0,
+          "source": "Hypothetical analyst assumptions for independent numerical verification."
+        },
+        "base": {
+          "revenue_method": "manual",
+          "source": "Hypothetical analyst assumptions for independent numerical verification.",
+          "years": [
+            {
+              "growth": 0.04,
+              "operating_margin": 0.04,
+              "tax_rate": 0.25,
+              "da_ratio": 0.015,
+              "capex_ratio": 0.02,
+              "working_capital_ratio": 0.02
+            },
+            {
+              "growth": 0.04,
+              "operating_margin": 0.04,
+              "tax_rate": 0.25,
+              "da_ratio": 0.015,
+              "capex_ratio": 0.02,
+              "working_capital_ratio": 0.02
+            },
+            {
+              "growth": 0.04,
+              "operating_margin": 0.04,
+              "tax_rate": 0.25,
+              "da_ratio": 0.015,
+              "capex_ratio": 0.02,
+              "working_capital_ratio": 0.02
+            }
+          ]
+        },
+        "optimistic": {
+          "revenue_method": "manual",
+          "source": "Hypothetical analyst assumptions for independent numerical verification.",
+          "years": [
+            {
+              "growth": 0.06,
+              "operating_margin": 0.05,
+              "tax_rate": 0.25,
+              "da_ratio": 0.015,
+              "capex_ratio": 0.02,
+              "working_capital_ratio": 0.02
+            },
+            {
+              "growth": 0.06,
+              "operating_margin": 0.05,
+              "tax_rate": 0.25,
+              "da_ratio": 0.015,
+              "capex_ratio": 0.02,
+              "working_capital_ratio": 0.02
+            },
+            {
+              "growth": 0.06,
+              "operating_margin": 0.05,
+              "tax_rate": 0.25,
+              "da_ratio": 0.015,
+              "capex_ratio": 0.02,
+              "working_capital_ratio": 0.02
+            }
+          ]
+        },
+        "pessimistic": {
+          "revenue_method": "manual",
+          "source": "Hypothetical analyst assumptions for independent numerical verification.",
+          "years": [
+            {
+              "growth": 0.01,
+              "operating_margin": 0.03,
+              "tax_rate": 0.25,
+              "da_ratio": 0.015,
+              "capex_ratio": 0.02,
+              "working_capital_ratio": 0.02
+            },
+            {
+              "growth": 0.01,
+              "operating_margin": 0.03,
+              "tax_rate": 0.25,
+              "da_ratio": 0.015,
+              "capex_ratio": 0.02,
+              "working_capital_ratio": 0.02
+            },
+            {
+              "growth": 0.01,
+              "operating_margin": 0.03,
+              "tax_rate": 0.25,
+              "da_ratio": 0.015,
+              "capex_ratio": 0.02,
+              "working_capital_ratio": 0.02
+            }
+          ]
+        }
+      },
+      "scenario": "base",
+      "wacc": {
+        "mode": "direct",
+        "source": "Hypothetical analyst assumptions for independent numerical verification.",
+        "rate": 0.0925
+      },
+      "bridge": {
+        "ticker": "COST",
+        "anchor_end": "2026-08-30",
+        "currency": "USD",
+        "share_basis": "period_end_common",
+        "source": "Hypothetical analyst assumptions for independent numerical verification.",
+        "cash": 30000000.0,
+        "nonoperating_assets": 10000000.0,
+        "debt": 200000000.0,
+        "preferred": 50000000.0,
+        "nci": 3000000.0,
+        "other_claims": 0,
+        "shares": 100000000.0
+      },
+      "terminal": {
+        "method": "ev_ebit",
+        "value": 12.0,
+        "source": "Hypothetical analyst assumptions for independent numerical verification."
+      },
+      "grid": {
+        "wacc_steps": 1,
+        "terminal_steps": 1,
+        "wacc_increment": 0.01,
+        "terminal_increment": 1.0
+      }
+    },
+    "rate": 0.0925,
+    "capm": 0.1,
+    "after_tax_cost": 0.045,
+    "weights": [
+      0.75,
+      0.2,
+      0.05
+    ],
+    "expected": {
+      "base": {
+        "factors": [
+          0.9153318077803204,
+          0.8378323183343893,
+          0.7668945705577934
+        ],
+        "flows": [
+          7639480800.0,
+          7945060032.0,
+          8262862433.28
+        ],
+        "discounted": [
+          6992659771.167048,
+          6656628065.916457,
+          6336744337.34839
+        ],
+        "terminal_metric": 13640280842.24,
+        "terminal_value": 163683370106.88,
+        "pv_terminal": 125527887825.5681,
+        "pv_fcff": 19986032174.431896,
+        "enterprise_value": 145513920000.0,
+        "terminal_share": 0.8626520942159218,
+        "equity_value": 145300920000.0,
+        "per_share": 1453.0092,
+        "sensitivity": [
+          {
+            "wacc": 0.0825,
+            "terminal_input": 11.0,
+            "enterprise_value": 138637135552.20883
+          },
+          {
+            "wacc": 0.0825,
+            "terminal_input": 12.0,
+            "enterprise_value": 149390381946.24652
+          },
+          {
+            "wacc": 0.0825,
+            "terminal_input": 13.0,
+            "enterprise_value": 160143628340.2842
+          },
+          {
+            "wacc": 0.0925,
+            "terminal_input": 11.0,
+            "enterprise_value": 135053262681.20265
+          },
+          {
+            "wacc": 0.0925,
+            "terminal_input": 12.0,
+            "enterprise_value": 145513920000.0
+          },
+          {
+            "wacc": 0.0925,
+            "terminal_input": 13.0,
+            "enterprise_value": 155974577318.79733
+          },
+          {
+            "wacc": 0.1025,
+            "terminal_input": 11.0,
+            "enterprise_value": 131595993372.61295
+          },
+          {
+            "wacc": 0.1025,
+            "terminal_input": 12.0,
+            "enterprise_value": 141774580951.54007
+          },
+          {
+            "wacc": 0.1025,
+            "terminal_input": 13.0,
+            "enterprise_value": 151953168530.46716
+          }
+        ]
+      },
+      "optimistic": {
+        "factors": [
+          0.9153318077803204,
+          0.8378323183343893,
+          0.7668945705577934
+        ],
+        "flows": [
+          10079870500.0,
+          10684662730.0,
+          11325742493.8
+        ],
+        "discounted": [
+          9226426086.956522,
+          8951955745.696945,
+          8685650426.030903
+        ],
+        "terminal_metric": 18053063223.2,
+        "terminal_value": 216636758678.4,
+        "pv_terminal": 166137554013.7039,
+        "pv_fcff": 26864032258.684372,
+        "enterprise_value": 193001586272.38828,
+        "terminal_share": 0.8608092670245184,
+        "equity_value": 192788586272.38828,
+        "per_share": 1927.8858627238828,
+        "sensitivity": [
+          {
+            "wacc": 0.0825,
+            "terminal_input": 11.0,
+            "enterprise_value": 183910815900.92484
+          },
+          {
+            "wacc": 0.0825,
+            "terminal_input": 12.0,
+            "enterprise_value": 198142856960.15643
+          },
+          {
+            "wacc": 0.0825,
+            "terminal_input": 13.0,
+            "enterprise_value": 212374898019.38803
+          },
+          {
+            "wacc": 0.0925,
+            "terminal_input": 11.0,
+            "enterprise_value": 179156790104.57962
+          },
+          {
+            "wacc": 0.0925,
+            "terminal_input": 12.0,
+            "enterprise_value": 193001586272.38828
+          },
+          {
+            "wacc": 0.0925,
+            "terminal_input": 13.0,
+            "enterprise_value": 206846382440.19693
+          },
+          {
+            "wacc": 0.1025,
+            "terminal_input": 11.0,
+            "enterprise_value": 174570692649.71188
+          },
+          {
+            "wacc": 0.1025,
+            "terminal_input": 12.0,
+            "enterprise_value": 188042166383.31818
+          },
+          {
+            "wacc": 0.1025,
+            "terminal_input": 13.0,
+            "enterprise_value": 201513640116.9245
+          }
+        ]
+      },
+      "pessimistic": {
+        "factors": [
+          0.9153318077803204,
+          0.8378323183343893,
+          0.7668945705577934
+        ],
+        "flows": [
+          5297616150.0,
+          5350592311.5,
+          5404098234.615
+        ],
+        "discounted": [
+          4849076567.505721,
+          4482899160.806204,
+          4144373594.8872004
+        ],
+        "terminal_metric": 9370196080.62,
+        "terminal_value": 112442352967.44,
+        "pv_terminal": 86231429991.47273,
+        "pv_fcff": 13476349323.199125,
+        "enterprise_value": 99707779314.67186,
+        "terminal_share": 0.8648415458068867,
+        "equity_value": 99494779314.67186,
+        "per_share": 994.9477931467186,
+        "sensitivity": [
+          {
+            "wacc": 0.0825,
+            "terminal_input": 11.0,
+            "enterprise_value": 94976685312.43903
+          },
+          {
+            "wacc": 0.0825,
+            "terminal_input": 12.0,
+            "enterprise_value": 102363631987.56381
+          },
+          {
+            "wacc": 0.0825,
+            "terminal_input": 13.0,
+            "enterprise_value": 109750578662.6886
+          },
+          {
+            "wacc": 0.0925,
+            "terminal_input": 11.0,
+            "enterprise_value": 92521826815.38246
+          },
+          {
+            "wacc": 0.0925,
+            "terminal_input": 12.0,
+            "enterprise_value": 99707779314.67186
+          },
+          {
+            "wacc": 0.0925,
+            "terminal_input": 13.0,
+            "enterprise_value": 106893731813.96126
+          },
+          {
+            "wacc": 0.1025,
+            "terminal_input": 11.0,
+            "enterprise_value": 90153691290.97653
+          },
+          {
+            "wacc": 0.1025,
+            "terminal_input": 12.0,
+            "enterprise_value": 97145875875.83937
+          },
+          {
+            "wacc": 0.1025,
+            "terminal_input": 13.0,
+            "enterprise_value": 104138060460.7022
+          }
+        ]
+      }
+    }
+  },
+  "TSLA": {
+    "request": {
+      "projection": {
+        "anchor_end": "2025-12-31",
+        "horizon": 3,
+        "opening_revenue": {
+          "value": 94827000000.0,
+          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/tsla-20251231.htm"
+        },
+        "opening_working_capital": {
+          "value": 4741350000.0,
+          "source": "Hypothetical analyst assumptions for independent numerical verification."
+        },
+        "base": {
+          "revenue_method": "manual",
+          "source": "Hypothetical analyst assumptions for independent numerical verification.",
+          "years": [
+            {
+              "growth": 0.04,
+              "operating_margin": 0.08,
+              "tax_rate": 0.25,
+              "da_ratio": 0.06,
+              "capex_ratio": 0.07,
+              "working_capital_ratio": 0.05
+            },
+            {
+              "growth": 0.04,
+              "operating_margin": 0.08,
+              "tax_rate": 0.25,
+              "da_ratio": 0.06,
+              "capex_ratio": 0.07,
+              "working_capital_ratio": 0.05
+            },
+            {
+              "growth": 0.04,
+              "operating_margin": 0.08,
+              "tax_rate": 0.25,
+              "da_ratio": 0.06,
+              "capex_ratio": 0.07,
+              "working_capital_ratio": 0.05
+            }
+          ]
+        },
+        "optimistic": {
+          "revenue_method": "manual",
+          "source": "Hypothetical analyst assumptions for independent numerical verification.",
+          "years": [
+            {
+              "growth": 0.06,
+              "operating_margin": 0.09,
+              "tax_rate": 0.25,
+              "da_ratio": 0.06,
+              "capex_ratio": 0.07,
+              "working_capital_ratio": 0.05
+            },
+            {
+              "growth": 0.06,
+              "operating_margin": 0.09,
+              "tax_rate": 0.25,
+              "da_ratio": 0.06,
+              "capex_ratio": 0.07,
+              "working_capital_ratio": 0.05
+            },
+            {
+              "growth": 0.06,
+              "operating_margin": 0.09,
+              "tax_rate": 0.25,
+              "da_ratio": 0.06,
+              "capex_ratio": 0.07,
+              "working_capital_ratio": 0.05
+            }
+          ]
+        },
+        "pessimistic": {
+          "revenue_method": "manual",
+          "source": "Hypothetical analyst assumptions for independent numerical verification.",
+          "years": [
+            {
+              "growth": 0.01,
+              "operating_margin": 0.07,
+              "tax_rate": 0.25,
+              "da_ratio": 0.06,
+              "capex_ratio": 0.07,
+              "working_capital_ratio": 0.05
+            },
+            {
+              "growth": 0.01,
+              "operating_margin": 0.07,
+              "tax_rate": 0.25,
+              "da_ratio": 0.06,
+              "capex_ratio": 0.07,
+              "working_capital_ratio": 0.05
+            },
+            {
+              "growth": 0.01,
+              "operating_margin": 0.07,
+              "tax_rate": 0.25,
+              "da_ratio": 0.06,
+              "capex_ratio": 0.07,
+              "working_capital_ratio": 0.05
+            }
+          ]
+        }
+      },
+      "scenario": "base",
+      "wacc": {
+        "mode": "components",
+        "source": "Hypothetical analyst assumptions for independent numerical verification.",
+        "risk_free": 0.04,
+        "premium": 0.05,
+        "beta": 1.2,
+        "debt_cost": 0.06,
+        "tax": 0.25,
+        "equity": 750000000.0,
+        "debt": 200000000.0,
+        "preferred": 50000000.0,
+        "preferred_cost": 0.075
+      },
+      "bridge": {
+        "ticker": "TSLA",
+        "anchor_end": "2025-12-31",
+        "currency": "USD",
+        "share_basis": "period_end_common",
+        "source": "Hypothetical analyst assumptions for independent numerical verification.",
+        "cash": 30000000.0,
+        "nonoperating_assets": 10000000.0,
+        "debt": 200000000.0,
+        "preferred": 50000000.0,
+        "nci": 3000000.0,
+        "other_claims": 0,
+        "shares": 100000000.0
+      },
+      "terminal": {
+        "method": "ev_ebitda",
+        "value": 8.0,
+        "source": "Hypothetical analyst assumptions for independent numerical verification."
+      },
+      "grid": {
+        "wacc_steps": 1,
+        "terminal_steps": 1,
+        "wacc_increment": 0.01,
+        "terminal_increment": 1.0
+      }
+    },
+    "rate": 0.08775,
+    "capm": 0.1,
+    "after_tax_cost": 0.045,
+    "weights": [
+      0.75,
+      0.2,
+      0.05
+    ],
+    "expected": {
+      "base": {
+        "factors": [
+          0.9193288899103654,
+          0.8451656078238248,
+          0.7769851600310961
+        ],
+        "flows": [
+          4741350000.0,
+          4931004000.0,
+          5128244160.0
+        ],
+        "discounted": [
+          4358860032.176511,
+          4167514992.8417115,
+          3984569609.336134
+        ],
+        "terminal_metric": 14933446993.92,
+        "terminal_value": 119467575951.36,
+        "pv_terminal": 92824533619.09457,
+        "pv_fcff": 12510944634.354357,
+        "enterprise_value": 105335478253.44894,
+        "terminal_share": 0.8812276277490132,
+        "equity_value": 105122478253.44894,
+        "per_share": 1051.2247825344893,
+        "sensitivity": [
+          {
+            "wacc": 0.07775,
+            "terminal_input": 7.0,
+            "enterprise_value": 96244402081.16502
+          },
+          {
+            "wacc": 0.07775,
+            "terminal_input": 8.0,
+            "enterprise_value": 108173455137.76193
+          },
+          {
+            "wacc": 0.07775,
+            "terminal_input": 9.0,
+            "enterprise_value": 120102508194.35886
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 7.0,
+            "enterprise_value": 93732411551.06212
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 8.0,
+            "enterprise_value": 105335478253.44894
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 9.0,
+            "enterprise_value": 116938544955.83575
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 7.0,
+            "enterprise_value": 91309705632.67024
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 8.0,
+            "enterprise_value": 102598556283.18411
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 9.0,
+            "enterprise_value": 113887406933.69798
+          }
+        ]
+      },
+      "optimistic": {
+        "factors": [
+          0.9193288899103654,
+          0.8451656078238248,
+          0.7769851600310961
+        ],
+        "flows": [
+          5495224650.0,
+          5824938129.0,
+          6174434416.74
+        ],
+        "discounted": [
+          5051918777.292577,
+          4923037374.332458,
+          4797443913.392237
+        ],
+        "terminal_metric": 16941071134.8,
+        "terminal_value": 135528569078.4,
+        "pv_terminal": 105303686934.16609,
+        "pv_fcff": 14772400065.017271,
+        "enterprise_value": 120076086999.18336,
+        "terminal_share": 0.8769746713588549,
+        "equity_value": 119863086999.18336,
+        "per_share": 1198.6308699918336,
+        "sensitivity": [
+          {
+            "wacc": 0.07775,
+            "terminal_input": 7.0,
+            "enterprise_value": 109775245143.66844
+          },
+          {
+            "wacc": 0.07775,
+            "terminal_input": 8.0,
+            "enterprise_value": 123308017348.56467
+          },
+          {
+            "wacc": 0.07775,
+            "terminal_input": 9.0,
+            "enterprise_value": 136840789553.46088
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 7.0,
+            "enterprise_value": 106913126132.4126
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 8.0,
+            "enterprise_value": 120076086999.18336
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 9.0,
+            "enterprise_value": 133239047865.95412
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 7.0,
+            "enterprise_value": 104152693300.8819
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 8.0,
+            "enterprise_value": 116959195508.86859
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 9.0,
+            "enterprise_value": 129765697716.85527
+          }
+        ]
+      },
+      "pessimistic": {
+        "factors": [
+          0.9193288899103654,
+          0.8451656078238248,
+          0.7769851600310961
+        ],
+        "flows": [
+          4023035475.0,
+          4063265829.75,
+          4103898488.0475
+        ],
+        "discounted": [
+          3698492737.3017697,
+          3434132534.750437,
+          3188668223.4869604
+        ],
+        "terminal_metric": 12701045880.51,
+        "terminal_value": 101608367044.08,
+        "pv_terminal": 78948193328.24286,
+        "pv_fcff": 10321293495.539167,
+        "enterprise_value": 89269486823.78201,
+        "terminal_share": 0.884380499286241,
+        "equity_value": 89056486823.78201,
+        "per_share": 890.5648682378202,
+        "sensitivity": [
+          {
+            "wacc": 0.07775,
+            "terminal_input": 7.0,
+            "enterprise_value": 81529670617.43953
+          },
+          {
+            "wacc": 0.07775,
+            "terminal_input": 8.0,
+            "enterprise_value": 91675449434.91963
+          },
+          {
+            "wacc": 0.07775,
+            "terminal_input": 9.0,
+            "enterprise_value": 101821228252.39973
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 7.0,
+            "enterprise_value": 79400962657.75166
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 8.0,
+            "enterprise_value": 89269486823.78201
+          },
+          {
+            "wacc": 0.08775,
+            "terminal_input": 9.0,
+            "enterprise_value": 99138010989.81238
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 7.0,
+            "enterprise_value": 77347931555.31871
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 8.0,
+            "enterprise_value": 86949211829.64369
+          },
+          {
+            "wacc": 0.09775,
+            "terminal_input": 9.0,
+            "enterprise_value": 96550492103.96867
+          }
+        ]
+      }
+    }
+  }
+}

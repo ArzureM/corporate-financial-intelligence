@@ -135,6 +135,8 @@ class ValuationResult(BoundedInput):
     per_share: float | None
     equity_missing: list[str]
     per_share_reason: str | None
+    per_share_reason_code: Literal["share_class_review", "unreviewed_security", "enterprise_unavailable",
+                                   "incomplete_bridge", "missing_shares"] | None
     sensitivity: list[Cell]
     assumptions: ValuationRequest
     # Retain the existing projection engine's reported facts, derived operands and analyst sources.
@@ -142,8 +144,7 @@ class ValuationResult(BoundedInput):
 
 
 def reported_shares(frame, company, model):
-    # Reviewed consolidated single-common-share bases from the Phase 1B audit.
-    if company.ticker not in {"AAPL", "COST", "NVDA", "TSLA", "XOM"}:
+    if not projection.share_eligibility(company)["reported_allowed"]:
         return None
     end = model["anchor_end"]
     revenue = model["history"]["Revenue"]
@@ -176,8 +177,8 @@ def bridge_evidence(frame, company, model, inputs, warnings):
     for key in values:
         value = getattr(inputs, key)
         if value is not None:
-            if key == "shares" and company.ticker in {"V", "GOOG", "GOOGL", "META"}:
-                warnings.append("Multiple share classes require a reviewed economic share basis. Per-share value is unavailable.")
+            if key == "shares" and not model["share_eligibility"]["eligible"]:
+                warnings.append("Analyst share count excluded. " + model["share_eligibility"]["reason"])
                 continue
             values[key] = BridgeItem(value=value, kind="analyst", source=inputs.source)
     return values
@@ -217,14 +218,15 @@ def value_company(frame, company, inputs):
                 warnings.append("The schedule includes negative projected FCFF.")
             if equity is not None and equity < 0:
                 warnings.append("Senior claims exceed the value available to common equity. The signed residual is shown.")
-    share_reason = None
-    if not dcf:
-        share_reason = "Enterprise valuation unavailable."
-    elif equity is None:
-        share_reason = "Complete the equity bridge."
-    elif per_share is None:
-        share_reason = ("A reviewed economic basis across common share classes is required."
-                        if company.ticker in {"V", "META", "GOOG", "GOOGL"} else "Supply compatible period-end common shares.")
+    share_reason = model["share_eligibility"]["reason"]
+    reason_code = model["share_eligibility"]["reason_code"]
+    if not reason_code:
+        if not dcf:
+            reason_code, share_reason = "enterprise_unavailable", "Enterprise valuation unavailable."
+        elif equity is None:
+            reason_code, share_reason = "incomplete_bridge", "Complete the equity bridge."
+        elif per_share is None:
+            reason_code, share_reason = "missing_shares", "Supply compatible period-end common shares."
     return ValuationResult(ticker=company.ticker, anchor_end=model["anchor_end"], methodology_version="cfie-dcf-1",
                            projection_version=model["methodology_version"], scenario=inputs.scenario,
                            units={"amounts": "USD", "per_share": "USD/share", "shares": "period-end share count",
@@ -232,5 +234,5 @@ def value_company(frame, company, inputs):
                            projection_mode=case.get("mode", "unavailable"), mode="analyst-assisted" if dcf else "unavailable",
                            missing=missing, warnings=warnings, wacc=wacc, dcf=dcf, bridge=bridge, equity_value=equity,
                            per_share=per_share, equity_missing=equity_missing, per_share_reason=share_reason,
-                           sensitivity=cells, assumptions=inputs,
+                           per_share_reason_code=reason_code, sensitivity=cells, assumptions=inputs,
                            model_provenance={k: case[k] for k in ("opening", "drivers", "revenue_forecast") if k in case})

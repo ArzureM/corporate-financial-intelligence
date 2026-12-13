@@ -9,10 +9,19 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from backend.company_directory import ROOT
 from backend.derived_cache import RevisedFiles
 from src.forecast_engine import ForecastEngine
+from src.issuer import canonical_cik
 from src.projection_engine import DRIVERS, FORMULAS, project
 
 SPECIALIZED = {"bank", "insurance", "real estate"}
-REVIEWED = frozenset("320193 789019 1652044 1018724 1326801 909832 93410 1045810 1318605 1403161 104169 34088".split())
+# An issuer may have reviewed FCFF inputs without a reviewed per-share basis.
+# Exact listing, permission to use a matched Phase 1B reported denominator.
+SECURITIES = MappingProxyType({
+    "320193": ("AAPL", True), "789019": ("MSFT", False), "1018724": ("AMZN", False),
+    "909832": ("COST", True), "93410": ("CVX", False), "1045810": ("NVDA", True),
+    "1318605": ("TSLA", True), "104169": ("WMT", False), "34088": ("XOM", True),
+    "1652044": (None, False), "1326801": (None, False), "1403161": (None, False),
+})
+REVIEWED = frozenset(SECURITIES)
 WC_ASSETS = ("Trade Receivables", "Inventory", "Prepaid Expenses")
 WC_LIABILITIES = ("Trade Payables", "Accrued Liabilities", "Current Contract Liabilities")
 FIELD_NAMES = ("Revenue", "Operating Income", "Pretax Income", "Income Tax Expense",
@@ -184,6 +193,23 @@ def baseline_inputs(history, company):
     }
 
 
+def share_eligibility(company):
+    try:
+        cik = canonical_cik(company.cik).lstrip("0")
+    except ValueError:
+        cik = None
+    symbol, reported = SECURITIES.get(cik, (None, False))
+    code = reason = None
+    if cik in SECURITIES and symbol is None:
+        code = "share_class_review"
+        reason = "A reviewed economic basis across common share classes is required."
+    elif symbol is None or symbol != company.ticker.upper():
+        code = "unreviewed_security"
+        reason = "The selected security has no reviewed per-share basis."
+    return {"eligible": code is None, "reported_allowed": code is None and reported,
+            "reason_code": code, "reason": reason}
+
+
 def eligibility(frame, company):
     if company.cik.lstrip("0") == "18230":
         return "Consolidated Caterpillar includes financing operations. A nonfinancial segment basis is required."
@@ -205,7 +231,7 @@ def readiness(frame, company):
         except ValueError as error:
             gaps.append(str(error))
     return {"anchor_end": end, "anchor_start": latest["start"] if latest else None, "history": history,
-            "defaults": defaults, "missing": gaps, "blocked": blocked,
+            "defaults": defaults, "missing": gaps, "blocked": blocked, "share_eligibility": share_eligibility(company),
             "mode": "unavailable" if blocked or gaps else "automated", "tax_notice": TAX_NOTICE}
 
 

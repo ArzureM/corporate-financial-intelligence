@@ -24,6 +24,7 @@ type SensitivityCell = { wacc: number; terminal_input: number; enterprise_value:
 type Result = {
   ticker: string; anchor_end: string; scenario: Case; mode: string; projection_mode: string;
   missing: string[]; warnings: string[]; equity_missing: BridgeKey[]; per_share_reason: string | null;
+  per_share_reason_code: string | null;
   equity_value: number | null; per_share: number | null; bridge: Record<BridgeKey, Evidence>;
   model_provenance: { opening?: Record<string, Evidence | null>; drivers?: Record<string, Evidence | null>[] };
   assumptions: { terminal: { method: Method; source: string }; wacc: { source: string } };
@@ -99,9 +100,9 @@ function Results({ result, focusBridge }: { result: Result; focusBridge: (key: B
         kind: result.bridge[key].kind, source: result.bridge[key].source ?? '—' }))}
         columns={[{ key: 'item', label: 'Bridge line' }, { key: 'amount', label: 'USD millions or shares' },
           { key: 'kind', label: 'Evidence' }, { key: 'source', label: 'Source' }]} />
-      {(result.equity_missing.length > 0 || result.per_share_reason === 'Supply compatible period-end common shares.') && <div className="model-gaps">
+      {(result.equity_missing.length > 0 || result.per_share_reason_code === 'missing_shares') && <div className="model-gaps">
         <p>Supply the missing bridge inputs.</p>
-        <ul>{[...result.equity_missing, ...(result.bridge.shares.value === null && !['V', 'META', 'GOOG', 'GOOGL'].includes(result.ticker) ? ['shares' as const] : [])].map(key =>
+        <ul>{[...result.equity_missing, ...(result.bridge.shares.value === null && ['missing_shares', 'incomplete_bridge'].includes(result.per_share_reason_code ?? '') ? ['shares' as const] : [])].map(key =>
           <li key={key}><button className="model-jump" onClick={() => focusBridge(key)}>{bridgeFields[key]}</button></li>)}</ul>
       </div>}
     </Panel>}
@@ -118,7 +119,10 @@ function Results({ result, focusBridge }: { result: Result; focusBridge: (key: B
   </>
 }
 
-function Calculator({ model, ticker }: { model: ModelInputs; ticker: string }) {
+type Eligibility = { eligible: boolean; reason_code: string | null; reason: string | null }
+
+function Calculator({ model, ticker, shares }: { model: ModelInputs; ticker: string; shares: boolean }) {
+  const bridgeFields = labels.filter(([key]) => key !== 'shares' || shares)
   const [scenario, setScenario] = useState<Case>('base')
   const [mode, setMode] = useState('direct')
   const [method, setMethod] = useState<Method>('growth')
@@ -162,7 +166,7 @@ function Calculator({ model, ticker }: { model: ModelInputs; ticker: string }) {
     setPending(true)
     const timer = window.setTimeout(() => controller.abort('timeout'), 80000)
     const growth = method === 'growth'
-    const bridge = Object.fromEntries(labels.flatMap(([key]) => draft['bridge_' + key]?.trim()
+    const bridge = Object.fromEntries(bridgeFields.flatMap(([key]) => draft['bridge_' + key]?.trim()
       ? [[key, Number(draft['bridge_' + key]) * (key === 'shares' ? 1 : 1e6)]] : []))
     const body = {
       projection: model, scenario,
@@ -214,11 +218,11 @@ function Calculator({ model, ticker }: { model: ModelInputs; ticker: string }) {
       <details><summary>Equity bridge inputs</summary>
         <p>Enter values at {model.anchor_end} in USD millions. Include only cash and assets outside the FCFF forecast.
           Enter each senior claim once, using its settlement or market value. Zero records an explicit assumption.</p>
-        <div className="model-opening-fields">{labels.map(([key, label]) => numeric('bridge_' + key,
+        <div className="model-opening-fields">{bridgeFields.map(([key, label]) => numeric('bridge_' + key,
           label + (key === 'shares' ? ' (count)' : ' (USD millions)'), key === 'shares' ? 1 : 0,
           key === 'shares' ? 1e15 : 1e9, false, '', key === 'shares' ? '1' : 'any'))}
-          {source('bridge_source', 'Bridge source and share basis', labels.some(([key]) => !!draft['bridge_' + key]))}</div>
-        <p className="note">Shares must represent common equity at the fiscal close on one economic basis. Document the share basis and the treatment of leases and nonoperating cash in the source.</p>
+          {source('bridge_source', shares ? 'Bridge source and share basis' : 'Bridge source', bridgeFields.some(([key]) => !!draft['bridge_' + key]))}</div>
+        <p className="note">{shares && 'Document the economic basis for common shares at the fiscal close. '}Describe the treatment of leases and nonoperating cash in the source.</p>
       </details>
       <details><summary>Sensitivity ranges and increments</summary><p>Choose the number of steps on each side of the selected assumptions.</p>
         <div className="model-opening-fields">
@@ -238,7 +242,7 @@ function Calculator({ model, ticker }: { model: ModelInputs; ticker: string }) {
 }
 
 export default function Valuation({ ticker, model }: { ticker: string; model?: ModelInputs }) {
-  const ready = useApi<{ anchor_end: string; blocked: string | null; missing: string[]; mode: string }>(companyPath(ticker, 'projections'))
+  const ready = useApi<{ anchor_end: string; blocked: string | null; missing: string[]; mode: string; share_eligibility: Eligibility }>(companyPath(ticker, 'projections'))
   const compatible = model && ready.data?.anchor_end === model.anchor_end && !ready.data.blocked
   return <div className="content-grid financial-modeling valuation-workspace">
     <Panel title="Valuation readiness">
@@ -246,6 +250,9 @@ export default function Valuation({ ticker, model }: { ticker: string; model?: M
         <p>{ticker} · Fiscal close {ready.data.anchor_end}{compatible ? ' · ' + model.horizon + '-year FCFF model' : ''}</p>
         {ready.data.blocked ? <p>{ready.data.blocked}</p> : <p>{compatible ? 'Using the last calculated financial model. '
           : 'Calculate the operating scenarios to supply projected FCFF. '}<a href="#modeling">{compatible ? 'Review financial model' : 'Open financial modeling'}</a></p>}
+        {!ready.data.blocked && !ready.data.share_eligibility?.eligible && <p className="note">
+          Per-share value unavailable. {ready.data.share_eligibility?.reason ?? 'Security review unavailable.'}
+        </p>}
         {!compatible && !ready.data.blocked && <details><summary>Financial model readiness</summary>
           {ready.data.missing.length > 0 ? <><p>These inputs need review at the selected fiscal close.</p>
             <ul>{ready.data.missing.map(gap => <li key={gap}>{title(gap)}</li>)}</ul></> : <p>Verified operating inputs are available.</p>}
@@ -254,6 +261,6 @@ export default function Valuation({ ticker, model }: { ticker: string; model?: M
         <p className="note">Estimates depend on the selected forecasts, capital costs and terminal assumptions.</p>
       </>}
     </Panel>
-    {compatible && <Calculator ticker={ticker} model={model} />}
+    {compatible && <Calculator ticker={ticker} model={model} shares={ready.data?.share_eligibility?.eligible === true} />}
   </div>
 }

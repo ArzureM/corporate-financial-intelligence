@@ -156,7 +156,8 @@ def read_cached_facts(company, ttl, allow_stale=False):
 def label_company(frame, company):
     if frame.attrs.get("cik") != company.cik:
         raise HTTPException(503, "Issuer identity could not be verified.")
-    if "Ticker" in frame and frame["Ticker"].iloc[-1] == company.ticker:
+    # A Series selection from the original frame deep-copies all attached filing evidence.
+    if "Ticker" in frame and pd.DataFrame(frame, copy=False)["Ticker"].iat[-1] == company.ticker:
         return frame
     return frame.assign(Ticker=company.ticker)
 

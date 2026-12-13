@@ -91,18 +91,20 @@ PEER_LIMIT = seconds("CFI_MAX_PEERS", 8, maximum=16)
 annual_responses = AnnualResponseCache()
 
 
-def annual_json(frame, kind, parameters, payload):
+def annual_body(frame, kind, parameters, payload):
     revision = frame.attrs.get("revision")
 
     def render():
         return JSONResponse(payload()).body
 
     if revision is None:
-        body = render()
-    else:
-        key = (frame.attrs["cik"], revision, kind, parameters)
-        body = annual_responses.get(key, render)
-    return Response(body, media_type="application/json")
+        return render()
+    key = (frame.attrs["cik"], revision, kind, parameters)
+    return annual_responses.get(key, render)
+
+
+def annual_json(frame, kind, parameters, payload):
+    return Response(annual_body(frame, kind, parameters, payload), media_type="application/json")
 
 
 def audited_ticker(company):
@@ -405,15 +407,23 @@ def benchmark(tickers: Annotated[str | None, Query(max_length=336)] = None, year
             if error.status_code not in (422, 503):
                 raise
             return [{"Ticker": company.ticker, "Company": company.name, "Source": "Unavailable", "Availability": error.detail}]
-        return records(dated(pd.DataFrame(frame, copy=False).tail(years)).assign(
-            Source=frame.attrs.get("source"), **{**freshness_columns(frame), "Source Mode": frame.attrs.get("source_mode"),
-            "Fetched At": frame.attrs.get("fetched_at"), "Industry Profile": frame.attrs.get("industry_profile", "general")}))
+        labels = {"Source": frame.attrs.get("source"), **freshness_columns(frame),
+                  "Source Mode": frame.attrs.get("source_mode"), "Fetched At": frame.attrs.get("fetched_at"),
+                  "Industry Profile": frame.attrs.get("industry_profile", "general")}
+
+        def render():
+            rows = records(dated(pd.DataFrame(frame, copy=False).tail(years)))
+            return [{**row, **labels} for row in rows]
+
+        # Always resolve and validate the frame before accessing the bounded byte cache.
+        key = (company.ticker, years, *labels.values())
+        return json.loads(annual_body(frame, "peer", key, render))
 
     peer_workers = seconds("CFI_PEER_WORKERS", 4, maximum=4)
     if peer_workers == 1 or len(selected) == 1:
-        return [row for company in selected.values() for row in load(company)]
+        return JSONResponse([row for company in selected.values() for row in load(company)])
     with ThreadPoolExecutor(max_workers=min(peer_workers, len(selected))) as executor:
-        return [row for series in executor.map(load, selected.values()) for row in series]
+        return JSONResponse([row for series in executor.map(load, selected.values()) for row in series])
 
 
 @app.get("/api/company/{ticker}/validation")

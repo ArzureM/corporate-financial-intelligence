@@ -82,6 +82,38 @@ def test_live_to_cached_transition_keeps_source_labels(monkeypatch):
     assert cached["Fetched At"] == timestamp
 
 
+def test_peer_rendering_respects_listing_revision_freshness_and_expiry(monkeypatch):
+    monkeypatch.setattr(data, "_cache", {})
+    monkeypatch.setattr(workstation, "annual_responses", AnnualResponseCache())
+    original = workstation.records
+    rendered = []
+
+    def count(frame):
+        rendered.append(len(frame))
+        return original(frame)
+
+    monkeypatch.setattr(workstation, "records", count)
+    with TestClient(workstation.app) as client:
+        route = "/api/benchmark?years=3&tickers="
+        first = client.get(route + "GOOG").json()
+        assert first == client.get(route + "GOOG").json() and rendered == [3]
+        first[0]["Revenue"] = -1
+        assert client.get(route + "GOOG").json()[0]["Revenue"] > 0
+        assert client.get(route + "GOOGL").json()[0]["Ticker"] == "GOOGL"
+        assert len(client.get("/api/benchmark?tickers=GOOG").json()) == 1
+        assert rendered == [3, 3, 1]
+        item = data._cache["0001652044"]
+        item.frame.attrs["refresh_failure"] = "timeout"
+        assert client.get(route + "GOOG").json()[0]["Freshness"] == "fallback"
+        item.expires = 0
+        assert client.get(route + "GOOG").json()[0]["Freshness"] == "offline"
+        assert rendered == [3, 3, 1, 3, 3]
+        item = data._cache["0001652044"]
+        item.frame.attrs["cik"] = "0000320193"
+        assert client.get(route + "GOOG").json()[0]["Ticker"] == "GOOG"
+        assert rendered == [3, 3, 1, 3, 3, 3]
+
+
 def test_reconciliation_tracks_file_replacement_and_removed_capture(monkeypatch, tmp_path):
     research = tmp_path / "research"
     research.mkdir()

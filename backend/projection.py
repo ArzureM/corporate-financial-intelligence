@@ -4,7 +4,7 @@ from types import MappingProxyType
 from typing import Annotated, Literal
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 from backend.company_directory import ROOT
 from backend.data import freshness
@@ -34,7 +34,15 @@ TAX_NOTICE = ("EBIT × (1 − tax rate) is a simplified operating tax approximat
 
 
 class BoundedInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
+
+
+def whole_number(value):
+    """JSON 1 and 1.0 are both whole numbers. Booleans must stay distinct."""
+    return int(value) if type(value) is float and value.is_integer() else value
+
+
+Whole = Annotated[int, BeforeValidator(whole_number)]
 
 
 SourceText = Annotated[str, Field(min_length=1, max_length=280, pattern=r"\S")]
@@ -75,7 +83,7 @@ class Scenario(BoundedInput):
 
 class ProjectionRequest(BoundedInput):
     anchor_end: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
-    horizon: int = Field(5, ge=1, le=5)
+    horizon: Whole = Field(5, ge=1, le=5)
     opening_revenue: AnalystValue | None = None
     opening_working_capital: AnalystValue | None = None
     base: Scenario

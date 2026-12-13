@@ -136,6 +136,35 @@ export function useApi<T>(url: string | null, priority = 1): Result<T> {
   return result.url === url ? { ...result, retry: () => setAttempt(value => value + 1) } : { loading: true }
 }
 
+// Private analyst inputs live only in the mounted view. Never add these bodies to the GET cache.
+export function useCalculation<T>(url: string, body: string | null): Result<T> {
+  const [result, setResult] = useState<Result<T> & { url?: string; body?: string }>({ loading: false })
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (!body) {
+      setResult({ loading: false })
+      return
+    }
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort('timeout'), 80_000)
+    setResult({ url, body, loading: true })
+    void fetch(apiUrl(url), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body, signal: controller.signal, cache: 'no-store' }).then(async response => {
+      const data = await response.json()
+      if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Check the supplied assumptions.')
+      if (!controller.signal.aborted) setResult({ url, body, loading: false, data })
+    }).catch(error => {
+      if (controller.signal.reason === 'timeout') setResult({ url, body, loading: false, error: 'Calculation timed out.' })
+      else if (!controller.signal.aborted) setResult({ url, body, loading: false,
+        error: error instanceof Error ? error.message : 'The calculation failed.' })
+    }).finally(() => window.clearTimeout(timer))
+    return () => { controller.abort(); window.clearTimeout(timer) }
+  }, [url, body, attempt])
+  if (!body) return { loading: false }
+  return result.url === url && result.body === body
+    ? { ...result, retry: () => setAttempt(previous => previous + 1) } : { loading: true }
+}
+
 export function useCompanySearch(query: string, open: boolean) {
   const input = open ? query.trim() : ''
   const [debounced, setDebounced] = useState('')

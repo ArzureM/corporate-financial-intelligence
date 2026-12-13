@@ -129,11 +129,22 @@ try {
   await page.getByRole('heading', { name: 'Independent holdout' }).waitFor()
   await page.getByRole('heading', { name: 'Observed one-year forecast errors' }).waitFor()
 
+  const customRequests = []
+  const trackScenarios = request => {
+    const target = new URL(request.url())
+    if (target.pathname.endsWith('/scenarios')) customRequests.push(request)
+  }
+  page.on('request', trackScenarios)
   await nav('Scenario analysis').click()
   await page.getByRole('button', { name: 'Custom', exact: true }).click()
   await page.getByLabel('Revenue growth (%)').fill('10')
   await page.getByRole('button', { name: 'Apply assumptions' }).click()
   await text('$526.72B')
+  page.off('request', trackScenarios)
+  assert(customRequests.every(request => !/growth|margin/.test(request.url())))
+  const customPosts = customRequests.filter(request => request.method() === 'POST')
+  assert.equal(customPosts.length, 1)
+  assert.deepEqual(customPosts[0].postDataJSON(), { horizon: 3, growth: 10, profit_margin: 20, fcf_margin: 15 })
   await page.getByRole('img', { name: /Pessimistic.*Base Case.*Optimistic.*Custom/ }).waitFor()
 
   await nav('Research reports').click()

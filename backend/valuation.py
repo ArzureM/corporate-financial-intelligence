@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, model_validator
 
 from backend import projection
-from backend.projection import BoundedInput, ProjectionRequest, SourceText
+from backend.projection import BoundedInput, ProjectionRequest, SourceText, Whole
 from src.valuation_engine import BRIDGE_SIGNS, component_wacc, discount, equity_bridge, sensitivity
 
 Amount = Annotated[float, Field(ge=0, le=1e15, allow_inf_nan=False)]
@@ -43,8 +43,8 @@ class Terminal(BoundedInput):
 
 
 class Grid(BoundedInput):
-    wacc_steps: int = Field(default=2, ge=0, le=5)
-    terminal_steps: int = Field(default=2, ge=0, le=5)
+    wacc_steps: Whole = Field(default=2, ge=0, le=5)
+    terminal_steps: Whole = Field(default=2, ge=0, le=5)
     wacc_increment: float = Field(default=.01, ge=1e-6, le=1)
     terminal_increment: float = Field(ge=1e-6, le=100)
 
@@ -61,7 +61,7 @@ class Bridge(BoundedInput):
     preferred: Amount | None = None
     nci: Amount | None = None
     other_claims: Amount | None = None
-    shares: int | None = Field(default=None, ge=1, le=10**15)
+    shares: Whole | None = Field(default=None, ge=1, le=10**15)
 
 
 class ValuationRequest(BoundedInput):

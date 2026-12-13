@@ -1,6 +1,6 @@
 import { lazy, useState } from 'react'
 import type { FormEvent } from 'react'
-import { companyPath, DATE, reportPath, useApi, useCompanySearch } from './api'
+import { companyPath, DATE, reportPath, useApi, useCalculation, useCompanySearch } from './api'
 import type { Company, Forecast, Quality, Ratios, Row } from './api'
 import { DataTable, DownloadLink, money, number, Panel, percent, RefreshNotice, Status, valueFor } from './components'
 
@@ -388,15 +388,16 @@ export function ForecastPage({ ticker }: { ticker: string }) {
 export function ScenarioPage({ ticker }: { ticker: string }) {
   const [horizon, setHorizon] = useState(3)
   const [scenario, setScenario] = useState('Base Case')
-  const [custom, setCustom] = useState('growth=8&profit_margin=20&fcf_margin=15')
+  const [draft, setDraft] = useState<Record<string, string>>({ growth: '8', profit_margin: '20', fcf_margin: '15' })
+  const [custom, setCustom] = useState<Record<string, number>>()
   const isCustom = scenario === 'Custom'
   const presets = useApi<Row[]>(companyPath(ticker, 'scenarios?horizon=' + horizon))
-  const customResult = useApi<Row[]>(isCustom ? companyPath(ticker, 'scenarios?horizon=' + horizon + '&' + custom) : null)
+  const customResult = useCalculation<Row[]>(companyPath(ticker, 'scenarios'),
+    isCustom && custom ? JSON.stringify({ horizon, ...custom }) : null)
   const result = isCustom ? customResult : presets
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const values = new FormData(event.currentTarget)
-    setCustom(new URLSearchParams(Array.from(values, ([key, value]) => [key, String(value)])).toString())
+    setCustom(Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, Number(value)])))
   }
   const rows = result.data?.filter(row => row.Scenario === scenario) ?? []
   const comparison = new Map<string, Row>()
@@ -412,16 +413,19 @@ export function ScenarioPage({ ticker }: { ticker: string }) {
   const finalRows = scenarios.filter(row => String(row['Fiscal Year']) === finalYear)
   const baseRevenue = finalRows.find(row => row.Scenario === 'Base Case')?.Revenue
   return <div className="stack"><Panel title="Scenario assumptions">
-    <RefreshNotice result={result} label="Scenario assumptions" />
+    <RefreshNotice result={presets} label="Scenario assumptions" />
+    {isCustom && presets.error && !presets.data && <Status {...presets} />}
     <div className="controls">
       {['Pessimistic', 'Base Case', 'Optimistic', 'Custom'].map(name => <button key={name} aria-pressed={name === scenario} onClick={() => setScenario(name)}>{name}</button>)}
       <label>Horizon <select aria-label="Horizon" value={horizon} onChange={event => setHorizon(+event.target.value)}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} years</option>)}</select></label>
     </div>
     {isCustom && <form className="controls assumptions" onSubmit={apply}>
       {[['growth', 'Revenue growth (%)', 200], ['profit_margin', 'Net profit margin (%)', 100], ['fcf_margin', 'Free cash flow margin (%)', 100]].map(([key, name, max]) =>
-        <label key={key}>{name} <input type="number" name={String(key)} min={-100} max={max} step="any" required defaultValue={new URLSearchParams(custom).get(String(key)) ?? ''} /></label>)}
+        <label key={key}>{name} <input type="number" name={String(key)} min={-100} max={max} step="any" required value={draft[String(key)]}
+          onChange={event => { setDraft({ ...draft, [key]: event.target.value }); setCustom(undefined) }} /></label>)}
       <button type="submit">Apply assumptions</button>
     </form>}
+    {isCustom && <p className="note">Only applied assumptions are sent for calculation. Avoid confidential details on a shared service.</p>}
     <h3 className="subhead">First-year assumptions {firstYear}</h3>
     <DataTable rows={scenarios.filter(row => String(row['Fiscal Year']) === firstYear)} columns={[
       { key: 'Scenario' }, ...['Revenue Growth (%)', 'Net Profit Margin (%)', 'Free Cash Flow Margin (%)'].map(key => ({ key, render: percent })),
@@ -440,7 +444,7 @@ export function ScenarioPage({ ticker }: { ticker: string }) {
       <h3 className="subhead">{scenario} annual projections</h3>
       <DataTable rows={rows} columns={[{ key: 'Fiscal Year' }, ...['Revenue', 'Net Income', 'Free Cash Flow'].map(key => ({ key, render: money })),
         ...['Revenue Growth (%)', 'Net Profit Margin (%)', 'Free Cash Flow Margin (%)'].map(key => ({ key, render: percent }))]} />
-    </> : <Status {...result} />}
+    </> : <Status {...result} empty={isCustom ? 'Apply the assumptions to calculate a custom scenario.' : undefined} />}
   </Panel></div>
 }
 

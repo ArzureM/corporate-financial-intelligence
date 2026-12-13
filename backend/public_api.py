@@ -9,7 +9,7 @@ from starlette.responses import JSONResponse
 
 from backend.company_directory import seconds
 
-MODEL_PATH = re.compile(r"/api/company/[A-Za-z0-9.\-]{1,20}/(?:projections|valuation)")
+MODEL_PATH = re.compile(r"/api/company/[A-Za-z0-9.\-]{1,20}/(?:projections|valuation|scenarios)")
 MODEL_BODY_LIMIT = 16_384
 
 LOCAL_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
@@ -42,7 +42,9 @@ async def projection_body_limit(request, call_next):
         return JSONResponse({"detail": "Model requests must have a bounded JSON body."}, 413)
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
         return JSONResponse({"detail": "Use application/json for model inputs."}, 415)
-    return await call_next(request)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 class PublicAdmission:

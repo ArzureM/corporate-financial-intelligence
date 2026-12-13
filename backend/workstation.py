@@ -17,7 +17,7 @@ from backend.company_directory import DEFAULTS, directory, seconds
 from backend.data import ROOT, freshness, freshness_columns, get_company, normalize, resolve
 from backend.derived_cache import AnnualResponseCache, RevisedFiles
 from backend.public_api import PublicAdmission, cors_origins, projection_body_limit
-from backend.projection import ProjectionRequest, readiness, run_model
+from backend.projection import BoundedInput, ProjectionRequest, Whole, readiness, run_model
 from backend.valuation import ValuationRequest, ValuationResult, value_company
 from src.sec_client import SECClient
 from src.benchmark_engine import BenchmarkEngine
@@ -137,6 +137,13 @@ class ScenarioInputs(BaseModel):
         if count not in (0, 3):
             raise ValueError("Supply all three custom assumptions.")
         return self
+
+
+class CustomScenario(BoundedInput):
+    horizon: Whole = Field(3, ge=1, le=5)
+    growth: float = Field(ge=-100, le=200)
+    profit_margin: float = Field(ge=-100, le=100)
+    fcf_margin: float = Field(ge=-100, le=100)
 
 
 def records(frame):
@@ -330,11 +337,23 @@ def projections(ticker: str, inputs: ProjectionRequest):
 
 @app.exception_handler(RequestValidationError)
 async def validation_errors(request, error):
-    if request.url.path.endswith("/valuation"):
-        # Raw rejected inputs can include non-JSON numbers. Return field paths and messages only.
-        return JSONResponse({"detail": [{key: item[key] for key in ("loc", "msg", "type")}
-                                        for item in error.errors()]}, status_code=422)
-    return await request_validation_exception_handler(request, error)
+    if request.method != "POST" and not request.url.path.endswith("/scenarios"):
+        return await request_validation_exception_handler(request, error)
+    issues = []
+    for item in error.errors()[:32]:
+        # Extra field names and union discriminator text can themselves contain user input.
+        location = list(item["loc"])
+        if item["type"] == "extra_forbidden" and location:
+            location[-1] = "unknown_field"
+        message = ("Select a supported method." if item["type"].startswith("union_tag_")
+                   else "Invalid JSON body." if item["type"] == "json_invalid" else item["msg"])
+        issue = {"loc": location, "type": item["type"], "msg": message}
+        limits = {key: value for key, value in item.get("ctx", {}).items()
+                  if key in {"le", "ge", "lt", "gt", "min_length", "max_length"} and type(value) in (int, float)}
+        if limits:
+            issue["ctx"] = limits
+        issues.append(issue)
+    return JSONResponse({"detail": issues}, status_code=422)
 
 
 @app.post("/api/company/{ticker}/valuation")
@@ -375,6 +394,11 @@ def forecast(ticker: str, horizon: Horizon = 3, model: Model | None = None):
         return forecast_payload(get_company(ticker), horizon, model)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
+
+
+@app.post("/api/company/{ticker}/scenarios")
+def custom_scenario(ticker: str, inputs: CustomScenario):
+    return scenarios(ticker, ScenarioInputs(**inputs.model_dump()))
 
 
 @app.get("/api/company/{ticker}/scenarios")

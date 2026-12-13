@@ -14,6 +14,7 @@ from requests import RequestException
 from src.benchmark_engine import BenchmarkEngine
 from src.financial_processor import FinancialProcessor
 from src.sec_client import SECClient
+from src.issuer import verify_facts
 
 ROOT = Path(__file__).resolve().parents[1]
 RESEARCH = ROOT / "research"
@@ -66,6 +67,7 @@ def extracted_baseline(live_archives=False):
             path = ROOT / "data" / f"{ticker.lower()}_companyfacts.json"
             if path.exists():
                 facts = json.loads(path.read_text(encoding="utf-8"))
+                verify_facts(facts, BenchmarkEngine.COMPANIES[ticker])
                 frame = FinancialProcessor(facts).build_financial_table()
                 frame["Fiscal Period End"] = frame.index.strftime("%Y-%m-%d")
                 result[ticker] = (frame.set_index("Fiscal Period End"), "Captured Company Facts")

@@ -44,7 +44,7 @@ def sec_facts():
         "NetCashProvidedByUsedInOperatingActivities": [fact(y, 35) for y in years],
         "PaymentsToAcquirePropertyPlantAndEquipment": [fact(y, 10) for y in years],
     }
-    return {"entityName": "Fixture company", "facts": {
+    return {"cik": 320193, "entityName": "Fixture company", "facts": {
         "us-gaap": {tag: {"units": {"USD": values}} for tag, values in facts.items()}
     }}
 
@@ -139,7 +139,13 @@ def test_scenario_compounds_and_preset_order(frame):
 def client(frame, monkeypatch):
     changed = frame.copy()
     changed.loc[changed.index[-1], "Operating Income"] = np.inf
-    monkeypatch.setattr(workstation, "get_company", lambda ticker: changed.assign(Ticker=data.normalize(ticker)))
+    def lookup(ticker):
+        company = data.resolve(ticker)
+        result = changed.assign(Ticker=company.ticker)
+        result.attrs["cik"] = company.cik
+        return result
+
+    monkeypatch.setattr(workstation, "get_company", lookup)
     return TestClient(workstation.app)
 
 

@@ -15,6 +15,7 @@ from backend.company_directory import DEMO_NAMES, ROOT, TICKER, cache_dir, direc
 from src.benchmark_engine import BenchmarkEngine
 from src.financial_processor import UnsupportedFinancials
 from src.sec_client import SECClient
+from src.issuer import canonical_cik, verify_facts
 from src.period_statements import PeriodStatements
 
 COMPANIES = DEMO_NAMES  # Names for the curated offline snapshots.
@@ -61,14 +62,18 @@ def with_period_statements(frame, facts):
 
 
 def process_facts(company, facts):
-    source_cik = str(facts.get("cik", "")).zfill(10)
+    if not isinstance(facts, dict):
+        raise ValueError("Malformed company facts.")
+    source_cik = canonical_cik(facts.get("cik"))
     succession = SUCCESSIONS.get(company.cik)
     if source_cik == company.cik:
+        verify_facts(facts, company.cik)
         return with_period_statements(BenchmarkEngine.process_company(company.ticker, facts), facts)
     if not succession or source_cik != succession[0]:
         raise ValueError("Unexpected company facts for this issuer.")
 
     predecessor, effective, filing_url = succession
+    verify_facts(facts, predecessor)
     frame = BenchmarkEngine.process_company(company.ticker, facts)
     frame = frame.loc[frame.index < pd.Timestamp(effective)].copy()
     if frame.empty:
@@ -79,6 +84,7 @@ def process_facts(company, facts):
     frame.attrs["revenue_observations"] = [
         item for item in frame.attrs["revenue_observations"] if item["end"] < effective
     ]
+    frame.attrs["cik"] = company.cik
     frame.attrs["predecessor"] = {
         "cik": predecessor, "effective": effective, "filing_url": filing_url,
         "name": facts["entityName"],
@@ -107,12 +113,11 @@ def read_cached_facts(company, ttl, allow_stale=False):
 
 
 def label_company(frame, company):
-    if ("Ticker" in frame and frame["Ticker"].iloc[-1] == company.ticker
-            and frame.attrs.get("cik") == company.cik):
+    if frame.attrs.get("cik") != company.cik:
+        raise HTTPException(503, "Issuer identity could not be verified.")
+    if "Ticker" in frame and frame["Ticker"].iloc[-1] == company.ticker:
         return frame
-    result = frame.assign(Ticker=company.ticker)
-    result.attrs["cik"] = company.cik
-    return result
+    return frame.assign(Ticker=company.ticker)
 
 
 def remember(cik, entry):
@@ -129,43 +134,27 @@ def captured_data(ticker):
         facts_path = ROOT / "data" / "apple_financials.json"
     if facts_path.exists():
         facts = json.loads(facts_path.read_text(encoding="utf-8"))
-        frame = BenchmarkEngine.process_company(ticker, facts)
-        with_period_statements(frame, facts)
+        company = resolve(ticker)
+        if company.cik != BenchmarkEngine.COMPANIES[ticker]:
+            raise ValueError("Capture ticker has been reassigned.")
+        frame = process_facts(company, facts)
         frame["Company"] = COMPANIES[ticker]
-        metadata = facts.get("_cfie_capture")
+        metadata = facts.get("_cfie_capture", {})
         captured_at = None
-        if isinstance(metadata, dict) and isinstance(metadata.get("retrieved_at"), str):
-            try:
-                timestamp = datetime.fromisoformat(metadata["retrieved_at"])
-            except ValueError:
-                timestamp = None
-            if timestamp is not None and timestamp.tzinfo is not None:
-                captured_at = timestamp.astimezone(timezone.utc).isoformat(timespec="seconds")
+        if "retrieved_at" in metadata:
+            timestamp = datetime.fromisoformat(metadata["retrieved_at"])
+            if timestamp.tzinfo is None or timestamp.timestamp() > time():
+                raise ValueError("Unverified capture timestamp.")
+            captured_at = timestamp.astimezone(timezone.utc).isoformat(timespec="seconds")
         return with_source(frame, "Captured SEC Company Facts", "captured", captured_at)
     return None
 
 
 def local_data(ticker):
     from src.annual_snapshot import load_statement_snapshot
-    from src.ratio_engine import RatioEngine
-
-    reference = ROOT / "research" / "filing_reference.csv"
-    if reference.exists():
-        return load_statement_snapshot(ticker, COMPANIES[ticker])
-
-    apple_csv = ROOT / "data" / "apple_financials.csv"
-    if ticker == "AAPL" and apple_csv.exists():
-        frame = pd.read_csv(apple_csv, index_col="Fiscal Period End", parse_dates=True)
-        frame = frame.join(RatioEngine(frame).calculate_ratios())
-        frame["Ticker"], frame["Company"] = ticker, COMPANIES[ticker]
-        frame.attrs["source"] = "Local statement CSV snapshot"
-        return frame
-
-    frame = pd.read_csv(ROOT / "reports" / "company_benchmark.csv")
-    frame = frame.loc[frame["Ticker"].eq(ticker)].copy()
-    frame.index = pd.to_datetime(frame.pop("Fiscal Period End"))
-    frame.attrs["source"] = "Local benchmark CSV snapshot"
-    return frame
+    # The older extraction CSVs contain no CIK. Keep them for historical
+    # reconciliation only. The curated rows carry SEC filing URLs.
+    return load_statement_snapshot(ticker, COMPANIES[ticker])
 
 
 @dataclass
@@ -200,6 +189,8 @@ def get_company(ticker, *, require_period_contexts=False):
     with _locks[int(cik) % len(_locks)]:
         now = monotonic()
         cached = _cache.get(cik)
+        if cached and cached.frame is not None and cached.frame.attrs.get("cik") != cik:
+            cached = None
         identity = os.getenv("SEC_USER_AGENT")
         refresh_snapshot = (require_period_contexts and identity and cached and cached.frame is not None
                             and cached.frame.attrs["source_mode"] == "snapshot"
@@ -237,6 +228,8 @@ def get_company(ticker, *, require_period_contexts=False):
                     if cik not in SUCCESSIONS:
                         raise
                     frame = process_facts(company, client.get_company_facts(SUCCESSIONS[cik][0]))
+                if frame.attrs.get("cik") != cik:
+                    raise ValueError("Unexpected issuer in processed facts.")
                 if frame.empty:
                     raise UnsupportedFinancials("No eligible annual statements in USD were found.")
                 saved_at = time()
@@ -252,7 +245,7 @@ def get_company(ticker, *, require_period_contexts=False):
             except UnsupportedFinancials as unsupported:
                 error = (422, str(unsupported))
                 expiry = 60
-            except (requests.RequestException, ValueError, KeyError, TypeError) as failure:
+            except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as failure:
                 logger.warning("SEC refresh failed for %s (%s)", company.ticker, type(failure).__name__)
                 expiry = 60
                 if cached and cached.live_at is not None and now - cached.live_at < 86400:
@@ -265,7 +258,7 @@ def get_company(ticker, *, require_period_contexts=False):
         if frame is None and snapshot and os.getenv("CFI_ALLOW_CAPTURES", "1" if snapshots_allowed else "0") == "1":
             try:
                 frame = captured_data(snapshot)
-            except (OSError, ValueError, KeyError, TypeError):
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
                 logger.warning("Capture unavailable for %s", snapshot)
         if (frame is None or frame.empty) and snapshot and snapshots_allowed:
             frame = bundled_snapshot(snapshot)

@@ -3,19 +3,14 @@ import time
 import pandas as pd
 
 from src.sec_client import SECClient
+from src.issuer import DEMO_CIKS, canonical_cik, verify_facts
 from src.financial_processor import FinancialProcessor, UnsupportedFinancials
 from src.ratio_engine import RatioEngine
 
 
 class BenchmarkEngine:
 
-    COMPANIES = {
-        "AAPL": "0000320193",
-        "MSFT": "0000789019",
-        "GOOGL": "0001652044",
-        "AMZN": "0001018724",
-        "META": "0001326801"
-    }
+    COMPANIES = DEMO_CIKS
 
     def __init__(self):
         self.client = SECClient()
@@ -23,7 +18,9 @@ class BenchmarkEngine:
 
     def analyze_company(self, ticker, cik):
 
-        return self.process_company(ticker, self.client.get_company_facts(cik))
+        payload = self.client.get_company_facts(cik)
+        verify_facts(payload, cik)
+        return self.process_company(ticker, payload)
 
     @staticmethod
     def process_company(ticker, data):
@@ -48,6 +45,7 @@ class BenchmarkEngine:
                 period.pop("Free Cash Flow", None)
         combined = financials.join(ratios)
         combined.attrs = financials.attrs.copy()
+        combined.attrs["cik"] = canonical_cik(data["cik"])
 
         combined["Company"] = data["entityName"]
         combined["Ticker"] = ticker

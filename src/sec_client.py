@@ -7,6 +7,8 @@ from time import monotonic, sleep
 
 import requests
 
+from src.issuer import canonical_cik, verify_facts
+
 
 class SECClient:
     BASE_URL = "https://data.sec.gov/api/xbrl/companyfacts"
@@ -35,12 +37,9 @@ class SECClient:
             return 0.0
 
     def get_company_facts(self, cik):
-        cik = str(cik)
-        if not cik.isascii() or not cik.isdecimal() or len(cik) > 10 or int(cik) == 0:
-            raise ValueError("Invalid SEC CIK.")
-        payload = self._get_json(f"{self.BASE_URL}/CIK{cik.zfill(10)}.json")
-        if not isinstance(payload, dict) or str(payload.get("cik", "")).zfill(10) != cik.zfill(10):
-            raise ValueError("SEC returned unexpected company facts.")
+        cik = canonical_cik(cik)
+        payload = self._get_json(f"{self.BASE_URL}/CIK{cik}.json")
+        verify_facts(payload, cik)
         return payload
 
     def get_company_directory(self):

@@ -107,7 +107,13 @@ def annual_json(frame, kind, parameters, payload):
 
 def audited_ticker(company):
     return next((ticker for ticker, cik in BenchmarkEngine.COMPANIES.items()
-                 if cik == company.cik), company.ticker)
+                 if cik == company.cik), None)
+
+
+def verified_company(frame, company):
+    if frame.attrs.get("cik", company.cik) != company.cik:
+        raise HTTPException(503, "Issuer mapping changed. Refresh the company.")
+    return company
 
 
 def industry_fields(frame, section=None):
@@ -220,7 +226,7 @@ def company_identity(ticker: str):
 @app.get("/api/company/{ticker}/overview")
 def overview(ticker: str):
     frame = get_company(ticker)
-    company = resolve(ticker)
+    company = verified_company(frame, resolve(ticker))
     source = {"Source": frame.attrs.get("source"), "Source Origin": frame.attrs.get("source_origin"),
               "Source Mode": frame.attrs.get("source_mode"), "Fetched At": frame.attrs.get("fetched_at"),
               "CIK": frame.attrs.get("cik"), "Industry Profile": frame.attrs.get("industry_profile", "general")}
@@ -295,13 +301,15 @@ def modeling_validation(ticker: str, period: Literal["annual", "quarter"] = "ann
 @app.get("/api/company/{ticker}/projections")
 def projection_readiness(ticker: str):
     company = resolve(ticker)
-    return readiness(get_company(ticker, require_period_contexts=True), company)
+    frame = get_company(ticker, require_period_contexts=True)
+    return readiness(frame, verified_company(frame, company))
 
 
 @app.post("/api/company/{ticker}/projections")
 def projections(ticker: str, inputs: ProjectionRequest):
     company = resolve(ticker)
     frame = get_company(ticker, require_period_contexts=True)
+    verified_company(frame, company)
     try:
         return run_model(frame, company, inputs)
     except ValueError as error:
@@ -321,6 +329,7 @@ async def validation_errors(request, error):
 def valuation(ticker: str, inputs: ValuationRequest) -> ValuationResult:
     company = resolve(ticker)
     frame = get_company(ticker, require_period_contexts=True)
+    verified_company(frame, company)
     try:
         return value_company(frame, company, inputs)
     except ValueError as error:
@@ -381,6 +390,7 @@ def benchmark(tickers: Annotated[str | None, Query(max_length=336)] = None, year
     def load(company):
         try:
             frame = get_company(company.ticker)
+            verified_company(frame, company)
         except HTTPException as error:
             if error.status_code not in (422, 503):
                 raise
@@ -401,6 +411,7 @@ def validation(ticker: str):
     company = resolve(ticker)
     baseline = audited_ticker(company)
     frame = get_company(ticker).tail(5)
+    verified_company(frame, company)
     statements = pd.DataFrame(frame, copy=False).reindex(columns=METRICS).replace([np.inf, -np.inf], np.nan)
     missing = int(statements.isna().sum().sum())
     checks = ValidationEngine(frame).check_accounting_equation()

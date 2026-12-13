@@ -12,6 +12,7 @@ from time import monotonic, time
 import requests
 
 from src.sec_client import SECClient
+from src.issuer import DEMO_CIKS
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO_NAMES = {
@@ -96,7 +97,8 @@ def parse_directory(payload):
                 or not re.fullmatch(r"[0-9]{1,10}", cik) or int(cik) == 0
                 or not isinstance(title, str) or not title.strip()):
             continue
-        entry = Company(ticker, DEMO_NAMES.get(ticker, title.strip()), cik.zfill(10))
+        name = DEMO_NAMES[ticker] if DEMO_CIKS.get(ticker) == cik.zfill(10) else title.strip()
+        entry = Company(ticker, name, cik.zfill(10))
         if ticker in directory and directory[ticker].cik != entry.cik:
             raise ValueError("Ambiguous SEC ticker mapping.")
         directory[ticker] = entry
@@ -122,11 +124,16 @@ class CompanyDirectory:
                 self.entries = parse_directory(read_json(ROOT / "data" / "sec-tickers.json"))
             try:
                 saved = read_json(path)
-                self.entries = parse_directory(saved["payload"])
+                entries = parse_directory(saved["payload"])
                 age = time() - saved["saved_at"]
                 if 0 <= age < ttl:
+                    self.entries = entries
                     self.expires = monotonic() + ttl - age
                     return self.entries
+                if age >= ttl:
+                    # Never let an expired disk record reassign a known listing.
+                    self.entries = {symbol: self.entries.get(symbol, entry)
+                                    for symbol, entry in entries.items()}
             except (OSError, ValueError, KeyError, TypeError):
                 pass
 

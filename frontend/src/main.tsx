@@ -258,6 +258,9 @@ function App() {
                 ? 'Retrieved ' + String(overview.data['Fetched At']).replace('T', ' ').replace('+00:00', ' UTC')
                 : overview.loading ? 'Retrieval time pending' : 'Retrieval time unavailable'}</span>
             </div>
+            {overview.data?.['Filing conflicts'] && <p className="note" role="status">
+              Conflicting filings for {overview.data['Filing conflicts']}. Affected results are unavailable. <a href="#quality">Review filing evidence</a>
+            </p>}
             {overview.data?.['Industry Profile'] && overview.data['Industry Profile'] !== 'general' &&
               <p className="note">Industry profile: {overview.data['Industry Profile']}. Incompatible measures are shown as N/A.</p>}
           </div>

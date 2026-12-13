@@ -7,7 +7,7 @@ export type Row = Record<string, Cell>
 export type Company = { ticker: string; name: string; cik: string }
 export type Ratios = { definitions: Record<string, Record<string, string>>; history: Row[] }
 export type Forecast = { forecasts: Row[]; backtesting: Row[]; holdout: Row[]; details: Row[]; point_in_time: boolean }
-type Fact = { derived: boolean; formula?: string; tag?: string; filed?: string; accession?: string; start?: string; filing_url?: string }
+type Fact = { derived?: boolean; status?: string; reason?: string; formula?: string; tag?: string; filed?: string; accession?: string; start?: string; filing_url?: string }
 export type Quality = {
   source_origin: string | null
   source_mode: string | null

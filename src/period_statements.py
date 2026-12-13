@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from functools import cached_property
 from math import isclose
 
-from src.financial_processor import FinancialProcessor
+from src.financial_processor import FinancialProcessor, observation_order, select_observation
 from src.modeling_metrics import ALL_METRICS, METRICS, NONADDITIVE, STOCKS, modeling_tags
 
 QUARTER_FORMS = {"10-Q", "10-Q/A"}
@@ -15,20 +15,9 @@ FORMULAS = {
 }
 
 
-def select(records):
-    if not records:
-        return None
-    chosen = max(records, key=lambda row: (
-        row["filed"], row["form"].endswith("/A"), -row["priority"], row["accession"] or "",
-    ))
-    if any((row["filed"], row["accession"], row["tag"]) ==
-           (chosen["filed"], chosen["accession"], chosen["tag"]) and row["value"] != chosen["value"]
-           for row in records):
-        return None
-    return chosen
-
-
 def source(record, cik):
+    if record.get("status") == "conflict":
+        return {**record, "status": "missing", "conflict": True, "cik": cik}
     accession = record["accession"]
     result = {key: value for key, value in record.items() if key not in ("priority", "fp", "derived")}
     result.update(end=record["end"].date().isoformat(), status="reported", unit=record.get("unit", "USD"), cik=cik)
@@ -117,11 +106,15 @@ class PeriodStatements:
                 continue
             stock = metric in self.stocks
             if not stock and not start:
+                if annual and any(r["end"] == end and r["kind"] == "annual" for r in self.observations[metric]):
+                    cells[metric] = {"status": "missing", "value": None, "conflict": True,
+                                     "reason": "Conflicting annual reporting periods.",
+                                     "unit": spec.unit if spec else "USD"}
                 continue
             records = index.get((None if stock else start, end), [])
             if annual:
                 records = [row for row in records if row["form"] in FinancialProcessor.ANNUAL_FORMS]
-            direct = select(records)
+            direct = select_observation(records)
             if direct:
                 cells[metric] = source(direct, str(self.payload["cik"] or "").lstrip("0"))
         return cells
@@ -200,7 +193,7 @@ class PeriodStatements:
             for metric, (left, right) in FORMULAS.items():
                 if metric == "Free Cash Flow" and self.profile != "general":
                     cells[metric] = {"status": "inapplicable", "value": None}
-                elif metric not in cells and left in cells and right in cells:
+                elif metric not in cells and all(cells.get(key, {}).get("value") is not None for key in (left, right)):
                     cells[metric] = derived(cells[left]["value"] - cells[right]["value"],
                                             f"{left} minus {right}", [cells[left], cells[right]])
             output.append({"end": end, "start": start, "fiscal_start": fiscal_start, "quarter": ordinal, "cells": cells})
@@ -210,18 +203,23 @@ class PeriodStatements:
     def derive_quarter(index, metric, end, ordinal, fiscal_start, output, cik):
         preceding = index.get((fiscal_start, output[-1]["end"]), [])
         current = index.get((fiscal_start, end), [])
-        later = select(current)
-        if not later or not later["accession"]:
+        later = select_observation(current)
+        if not later:
             return None
-
-        earlier = select(preceding)
+        earlier = select_observation(preceding)
+        for operand in (later, earlier):
+            if operand and operand.get("status") == "conflict":
+                return source(operand, cik)
+        if not later["accession"]:
+            return None
         matching = [row for row in preceding if earlier and row["tag"] == earlier["tag"]
                     and row["value"] == earlier["value"] and row["accession"]
                     and row["filed"] <= later["filed"]]
         if earlier and (earlier["tag"] != later["tag"] or not matching):
             return None
-        paired = next((row for row in matching if row["accession"] == later["accession"]), None)
-        original = min(matching, key=lambda row: row["filed"]) if matching else None
+        paired = min((row for row in matching if row["accession"] == later["accession"]),
+                     key=observation_order, default=None)
+        original = min(matching, key=observation_order, default=None)
         revised = any(row["tag"] == later["tag"] and row["value"] != later["value"] for row in current)
         revised |= bool(earlier and any(row["tag"] == earlier["tag"] and row["value"] != earlier["value"]
                                        for row in preceding))
@@ -239,6 +237,9 @@ class PeriodStatements:
 
         first = output[-3:]
         values = [quarter["cells"].get(metric) for quarter in first]
+        if any(cell and cell.get("conflict") for cell in values):
+            return {"status": "missing", "value": None, "conflict": True,
+                    "reason": "Conflicting observations in a preceding quarter."}
         if ([q["quarter"] for q in first] != [1, 2, 3] or not consecutive(first)
                 or not all(q["fiscal_start"] == fiscal_start for q in first)
                 or not all(cell and definition(cell) == {later["tag"]} for cell in values)):
@@ -292,7 +293,11 @@ class PeriodStatements:
                         cells[metric] = cell
                         continue
                     components = [item["cells"].get(metric) for item in window]
-                    if complete and all(components) and len({frozenset(definition(item)) for item in components}) == 1:
+                    if any(item and item.get("conflict") for item in components):
+                        cell = {"status": "missing", "value": None, "conflict": True,
+                                "reason": "Conflicting observations in the four-quarter window."}
+                    elif (complete and all(item and item["value"] is not None for item in components)
+                          and len({frozenset(definition(item)) for item in components}) == 1):
                         cell = derived(sum(item["value"] for item in components),
                                        "Sum of four consecutive standalone fiscal quarters", components)
                     else:
@@ -316,7 +321,7 @@ class PeriodStatements:
         ]
 
     def direct_average(self, metric, start, end):
-        record = select(self.indexed[metric].get((start, end), [])) if start else None
+        record = select_observation(self.indexed[metric].get((start, end), [])) if start else None
         if record:
             return source(record, str(self.payload["cik"] or "").lstrip("0"))
         return {"status": "inapplicable" if start else "missing", "value": None, "unit": "shares",

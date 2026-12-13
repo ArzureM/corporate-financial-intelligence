@@ -3,6 +3,7 @@ from math import isclose
 
 from pandas import Timestamp
 
+from src.financial_processor import observation_order
 from src.modeling_metrics import ALL_METRICS, FINANCIALS
 from src.period_statements import DAY, consecutive, definition
 
@@ -147,7 +148,7 @@ def cash_rollforward(engine, row):
         candidates = [item for item in engine.indexed["Cash Flow Cash Balance"].get((None, opening_date), [])
                       if item["accession"] == closing.get("accession")]
         if candidates and len({item["value"] for item in candidates}) == 1:
-            opening = {"status": "reported", **candidates[0]}
+            opening = {"status": "reported", **min(candidates, key=observation_order)}
             return identity(name, {"closing": closing, "opening": opening, "change": change},
                             [("closing", 1), ("opening", -1), ("change", -1)])
     return outcome(name, "unavailable", "Requires opening and closing cash on the cash-flow basis and a same-filing change.")

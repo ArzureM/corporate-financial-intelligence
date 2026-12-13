@@ -134,7 +134,7 @@ def historical_inputs(frame, company):
     for name in FIELD_NAMES:
         cell = cells.get(name, {})
         value = cell.get("value")
-        if name == "Revenue" and value is None and pd.notna(frame.iloc[-1].get(name)):
+        if name == "Revenue" and not cell and pd.notna(frame.iloc[-1].get(name)):
             value = float(frame.iloc[-1][name])
         reference = references.get((company.ticker, end, name))
         accessions = fact_accessions(cell)

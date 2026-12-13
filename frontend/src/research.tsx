@@ -494,7 +494,7 @@ export function DataQuality({ ticker }: { ticker: string }) {
         <summary>{period.date} · Equation {period.equation.toLowerCase()} · {period.missing.length} missing</summary>
         {!!period.missing.length && <p>Missing fields include {period.missing.join(', ')}.</p>}
         <DataTable rows={Object.entries(period.provenance).map(([metric, fact]) => ({
-          metric, source: fact.derived ? fact.formula : fact.tag || 'Reported statement value', url: fact.filing_url, filed: fact.filed, start: fact.start, accession: fact.accession,
+          metric, source: fact.derived ? fact.formula : fact.reason || fact.tag || 'Reported statement value', url: fact.filing_url, filed: fact.filed, start: fact.start, accession: fact.accession,
         }))} columns={[{ key: 'metric', label: 'Metric' }, { key: 'source', label: 'SEC tag or derivation' },
           { key: 'start', label: 'Period start' }, { key: 'filed', label: 'Filed' },
           { key: 'accession', label: 'Filing', render: (value, row) => row.url ? <a href={String(row.url)}>Annual filing</a> : value ? <a href={'https://www.sec.gov/Archives/edgar/data/' + Number(data.cik) + '/' + String(value).replaceAll('-', '') + '/' + value + '-index.html'}>{value}</a> : '—' }]} />

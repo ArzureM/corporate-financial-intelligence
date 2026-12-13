@@ -1,4 +1,5 @@
 
+from collections import defaultdict
 from datetime import date
 from math import isfinite
 
@@ -7,6 +8,33 @@ import pandas as pd
 
 class UnsupportedFinancials(ValueError):
     """The issuer cannot be represented by the current annual USD engine."""
+
+
+def observation_order(row):
+    """Canonical order for evidence with equivalent accounting priority."""
+    return (row["filed"], not row["accession"], row["accession"] or "", row["tag"], row["form"],
+            row.get("start") or "", row.get("fp") or "", str(row.get("end")), row["value"], repr(row["value"]))
+
+
+def select_observation(records):
+    """Resolve one metric and period. An accession identifies evidence, never a higher value priority."""
+    if not records:
+        return None
+    if len(records) == 1:
+        return records[0]
+
+    def rank(row):
+        return row["filed"], -row["priority"], row["form"].endswith("/A")
+
+    best = max(map(rank, records))
+    candidates = [row for row in records if rank(row) == best]
+    contexts = {(r["start"], r["tag"], r.get("unit", "USD"), r["value"]) for r in candidates}
+    if len(contexts) != 1:
+        return {"status": "conflict", "value": None, "filed": best[0],
+                "unit": candidates[0].get("unit", "USD"),
+                "reason": "Conflicting equally ranked filing observations.",
+                "accessions": sorted({r["accession"] for r in candidates if r["accession"]})}
+    return min(candidates, key=observation_order)
 
 
 class FinancialProcessor:
@@ -94,6 +122,11 @@ class FinancialProcessor:
         forms = self.ANNUAL_FORMS | {"10-Q", "10-Q/A"} if all_periods else self.ANNUAL_FORMS
         for priority, tag in enumerate(tags):
             for entry in self.facts.get(tag, {}).get("units", {}).get(unit, []):
+                if (not isinstance(entry, dict) or entry.get("segment") or entry.get("dimensions")
+                        or entry.get("scope") not in (None, "consolidated") or entry.get("consolidated") is False
+                        or any(entry.get(key) is not None and not isinstance(entry[key], str)
+                               for key in ("accn", "fp", "form"))):
+                    continue
                 if entry.get("form") not in forms:
                     continue
                 if not all(entry.get(key) for key in ("end", "filed")):
@@ -135,26 +168,26 @@ class FinancialProcessor:
                         and entry["val"] == 31_186_000_000):
                     continue
                 records.append({
-                    "end": end, "value": entry["val"], "filed": entry["filed"],
-                    "priority": priority, "tag": tag, "start": entry.get("start"),
-                    "accession": entry.get("accn"), "form": entry["form"],
+                    "end": end, "value": entry["val"], "filed": filed.isoformat(),
+                    "priority": priority, "tag": tag, "start": start.date().isoformat() if start is not None else None,
+                    "accession": entry.get("accn") or None, "form": entry["form"],
                     "derived": False,
                 })
                 if all_periods:
-                    records[-1].update(kind=kind, fp=entry.get("fp"), unit=unit)
+                    records[-1].update(kind=kind, fp=entry.get("fp") or None, unit=unit)
         return records
 
     @staticmethod
-    def select(records, as_of=None):
-        eligible = (r for r in records if as_of is None or r["filed"] <= as_of)
+    def select(records, as_of=None, *, include_conflicts=False):
+        by_end = defaultdict(list)
+        for record in records:
+            if as_of is None or record["filed"] <= as_of:
+                by_end[record["end"]].append(record)
         selected = {}
-        for record in sorted(
-            eligible, key=lambda r: (r["priority"], not r.get("form", "").endswith("/A"),
-                                     r.get("accession") or "", r["tag"]),
-        ):
-            old = selected.get(record["end"])
-            if old is None or record["filed"] > old["filed"]:
-                selected[record["end"]] = record
+        for end, group in by_end.items():
+            choice = select_observation(group)
+            if include_conflicts or choice["value"] is not None:
+                selected[end] = choice
         return selected
 
     def extract_metric(self, tags, stock=None):
@@ -182,7 +215,9 @@ class FinancialProcessor:
             net_revenue_dates = {record["end"] for record in facts["Revenue"] if record["tag"] == "RevenuesNetOfInterestExpense"}
             facts["Revenue"] = [record for record in facts["Revenue"]
                                 if record["tag"] == "RevenuesNetOfInterestExpense" or record["end"] not in net_revenue_dates]
-        selected = {metric: self.select(records) for metric, records in facts.items()}
+        selected = {metric: self.select(records, include_conflicts=True) for metric, records in facts.items()}
+        conflicts = {metric: {end for end, r in entries.items() if r.get("status") == "conflict"}
+                     for metric, entries in selected.items()}
         df = pd.DataFrame({
             metric: pd.Series({end: r["value"] for end, r in records.items()}, dtype=float)
             for metric, records in selected.items()
@@ -196,7 +231,7 @@ class FinancialProcessor:
         # Require annual duration evidence to exclude balance-sheet-only dates.
         # Two independent flow metrics can preserve periods with missing revenue.
         supporting = df[["Net Income", "Operating Income", "Operating Cash Flow"]].notna().sum(axis=1)
-        df = df.loc[df["Revenue"].notna() | supporting.ge(2)].copy()
+        df = df.loc[df["Revenue"].notna() | supporting.ge(2) | df.index.isin(conflicts["Revenue"])].copy()
         formulas = {
             "Gross Profit": ("Revenue", "Cost of Revenue"),
             "Free Cash Flow": ("Operating Cash Flow", "Capital Expenditures"),
@@ -206,6 +241,8 @@ class FinancialProcessor:
         equity = consolidated.fillna(parent)
         redeemable = df["Redeemable Noncontrolling Interest"].fillna(0)
         liabilities = df["Total Assets"] - equity - redeemable
+        disputed = conflicts["Total Liabilities"].union(*(conflicts[key] for key in self.BALANCE_CONTEXT))
+        liabilities = liabilities.mask(df.index.isin(disputed))
         for end in df.index[df["Total Liabilities"].isna() & liabilities.notna()]:
             equity_name = "Consolidated Equity" if pd.notna(consolidated.loc[end]) else "Shareholder Equity"
             formula = "Total Assets minus " + equity_name
@@ -215,6 +252,8 @@ class FinancialProcessor:
         df["Total Liabilities"] = df["Total Liabilities"].fillna(liabilities)
         for metric, (left, right) in formulas.items():
             calculated = df[left] - df[right]
+            if conflicts.get(metric):
+                calculated = calculated.mask(df.index.isin(conflicts[metric]))
             if metric not in df:
                 df[metric] = float("nan")
             for end in df.index[df[metric].isna() & calculated.notna()]:
@@ -230,9 +269,14 @@ class FinancialProcessor:
                 for metric, records in selected.items() if end in records
             } for end in df.index
         }
+        df.attrs["filing_conflicts"] = {
+            end: ", ".join(sorted(name for name, item in evidence.items() if item.get("status") == "conflict"))
+            for end, evidence in df.attrs["provenance"].items()
+            if any(item.get("status") == "conflict" for item in evidence.values())
+        }
         df.attrs["industry_profile"] = self.profile
         df.attrs["revenue_observations"] = [
             {**record, "end": record["end"].date().isoformat()}
-            for record in facts["Revenue"]
+            for record in sorted(facts["Revenue"], key=observation_order)
         ]
         return df

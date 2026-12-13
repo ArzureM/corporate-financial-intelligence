@@ -115,7 +115,7 @@ class ForecastEngine:
                     continue
                 available = FinancialProcessor.select(self.observations, origin)
                 outcome = FinancialProcessor.select(self.observations, outcome_date)
-                if any(end not in available for end in self.dates[:i]):
+                if self.dates[i] not in outcome or any(end not in available for end in self.dates[:i]):
                     continue
                 training = np.array([available[end]["value"] for end in self.dates[:i]])
                 actual = outcome[self.dates[i]]["value"]

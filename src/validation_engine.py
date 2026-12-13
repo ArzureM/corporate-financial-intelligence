@@ -31,6 +31,9 @@ class ValidationEngine:
         provenance = self.df.attrs.get("provenance", {})
         def reported_inputs(end):
             facts = provenance.get(pd.Timestamp(end).date().isoformat(), {})
+            if any(facts.get(name, {}).get("status") == "conflict" for name in
+                   ("Consolidated Equity", "Noncontrolling Interest", "Redeemable Noncontrolling Interest")):
+                return False
             equity_metric = "Consolidated Equity" if pd.notna(consolidated.loc[end]) else "Shareholder Equity"
             metrics = ["Total Assets", "Total Liabilities", equity_metric]
             if pd.notna(redeemable.loc[end]):

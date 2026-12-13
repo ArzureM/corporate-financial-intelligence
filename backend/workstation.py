@@ -147,6 +147,13 @@ def dated(frame):
     return frame.assign(**{DATE: pd.DatetimeIndex(frame.index).strftime("%Y-%m-%d")})
 
 
+def with_conflicts(frame, result):
+    conflicts = frame.attrs.get("filing_conflicts")
+    if conflicts:
+        return result.assign(**{"Filing conflicts": result[DATE].map(conflicts)})
+    return result
+
+
 def read_archive(path):
     archive = pd.read_csv(path)
     reports = {}
@@ -185,7 +192,7 @@ def statements_frame(frame, section, years):
     consecutive = pd.Series(frame.index, index=frame.index).diff().dt.days.between(350, 380)
     for metric in columns:
         result[f"{metric} YoY (%)"] = RatioEngine.growth(result[metric], consecutive)
-    return dated(result.tail(years))
+    return with_conflicts(frame, dated(result.tail(years)))
 
 
 @app.get("/")
@@ -234,7 +241,7 @@ def overview(ticker: str):
     def payload():
         growth = statements_frame(frame, None, 1).filter(like=" YoY (%)")
         latest = pd.DataFrame(frame, copy=False).tail(1).join(growth)
-        return {**records(dated(latest))[0], "Directory Name": company.name, **source}
+        return {**records(with_conflicts(frame, dated(latest)))[0], "Directory Name": company.name, **source}
 
     return annual_json(frame, "overview", (company.ticker, company.name, *source.values()), payload)
 
@@ -248,7 +255,7 @@ def financials(ticker: str, years: Years = 10, section: Section | None = None):
         if section:
             return records(statement)
         growth = statement.filter(like=" YoY (%)")
-        return records(dated(pd.DataFrame(frame, copy=False).tail(years).join(growth)))
+        return records(with_conflicts(frame, dated(pd.DataFrame(frame, copy=False).tail(years).join(growth))))
 
     return annual_json(frame, "financials", (ticker.upper(), years, section), payload)
 
@@ -477,6 +484,8 @@ def download(ticker: str, kind: Literal["financials", "income", "balance", "cash
             ("Data source", "Source", frame.attrs.get("source")),
             ("Data source", "SEC retrieval time", frame.attrs.get("fetched_at")),
         ))
+        rows.extend(("Unresolved filing conflicts", end, names)
+                    for end, names in frame.attrs.get("filing_conflicts", {}).items())
         rows.extend(("Commentary", key, value)
                     for key, value in InsightsEngine(frame).generate_insights().items())
         try:
@@ -486,7 +495,7 @@ def download(ticker: str, kind: Literal["financials", "income", "balance", "cash
             rows.append(("Forecast", "Availability", "Insufficient eligible history"))
         report = pd.DataFrame(rows, columns=["Section", "Metric", "Value"])
     elif kind == "ratios":
-        report = dated(frame.tail(years).reindex(columns=RATIOS))
+        report = with_conflicts(frame, dated(frame.tail(years).reindex(columns=RATIOS)))
     else:
         report = statements_frame(frame, None if kind == "financials" else kind, years)
     if kind != "research":

@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { apiUrl, type Cell, type Row } from './api'
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { apiUrl, SourceNotice, type Cell, type Result, type Row } from './api'
 
 export const number = (value: Cell, digits = 2) => typeof value === 'number' ? value.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits }) : 'N/A'
 export const money = (value: Cell) => typeof value === 'number' ? (value < 0 ? '−' : '') + '$' + number(Math.abs(value) / 1e9) + 'B' : 'N/A'
@@ -16,10 +16,25 @@ export function Panel({ title, children, action, className = '' }: { title: stri
   </section>
 }
 
-export function Status({ loading, error, empty, loadingText = "Loading financial data…" }: { loading?: boolean; error?: string; empty?: string; loadingText?: string }) {
+export function Status({ loading, error, retry, empty, loadingText = 'Loading financial data…' }: {
+  loading?: boolean; error?: string; retry?: () => void; empty?: string; loadingText?: string
+}) {
   return <div className={'status ' + (error ? 'status-error' : '')} role={error ? 'alert' : 'status'}>
     {loading ? loadingText : error || empty || 'No data available.'}
+    {error && retry && <button type="button" className="retry" onClick={retry}>Retry request</button>}
   </div>
+}
+
+export function RefreshNotice({ result, label }: { result: Result<unknown>; label: string }) {
+  const { error, notice, savedAt, attemptedAt, retry } = result
+  const parent = useContext(SourceNotice)
+  if (!result.data || (!error && (!notice || parent === notice))) return null
+  const age = savedAt && attemptedAt ? Math.max(0, Math.floor((attemptedAt - savedAt) / 60_000)) : 0
+  const cached = error && savedAt && attemptedAt
+    ? 'Refresh failed at ' + new Date(attemptedAt).toISOString() + '. ' + error +
+      ' Using cached results from ' + new Date(savedAt).toISOString() + ' (' + (age || '<1') + ' min old at the failed attempt).'
+    : ''
+  return <Status retry={retry} error={[label + '.', cached, notice].filter(Boolean).join(' ')} />
 }
 
 export function DownloadLink({ href, children = 'CSV' }: { href: string; children?: ReactNode }) {

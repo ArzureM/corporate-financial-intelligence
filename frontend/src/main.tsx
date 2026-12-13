@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { companyPath, DATE, useApi, useCompanySearch } from './api'
+import { companyPath, DATE, SourceNotice, useApi, useCompanySearch } from './api'
 import type { Company, Row } from './api'
 import type { ModelInputs } from './financial-modeling'
-import { Status } from './components'
+import { RefreshNotice, Status } from './components'
 import { Benchmark, DataQuality, ForecastPage, Overview, RatioPage, ScenarioPage, Statements } from './research'
 import './styles.css'
 
@@ -175,10 +175,7 @@ function App() {
   function content() {
     if (page === 'benchmark') return <Benchmark peers={peerOptions} />
     if (page === 'overview' && (!overview.error || overview.data)) return <Overview ticker={ticker} data={overview.data} />
-    if (!overview.data) return <>
-      <Status {...overview} />
-      {overview.error && <button className="retry" onClick={() => setRetry(retry + 1)}>Retry request</button>}
-    </>
+    if (!overview.data) return <Status {...overview} retry={() => setRetry(value => value + 1)} />
     switch (page) {
       case 'statements': return <Statements ticker={ticker} />
       case 'ratios': return <RatioPage ticker={ticker} peers={peerOptions} />
@@ -218,6 +215,7 @@ function App() {
           }
         }}>
           {results.map(result => <button key={result.ticker} onClick={() => select(result.ticker, true)}><strong>{result.ticker}</strong>{result.name}</button>)}
+          <RefreshNotice result={query.trim() ? search : companies} label="Company search" />
           {!results.length && <Status loading={query.trim() ? search.loading : companies.loading} error={query.trim() ? search.error : companies.error} loadingText="Searching the SEC directory…" empty="No matching companies." />}
         </div>}
       </div>
@@ -280,7 +278,10 @@ function App() {
             onClick={() => { if (navOverflow.right) researchNav.current?.scrollBy({ left: 180 }) }}><span className="sr-only">More research tabs</span> →</button>
         </div>}
         </div>
-        <div key={page + ':' + ticker + ':' + retry}><Suspense fallback={<Status loading />}>{content()}</Suspense></div>
+        <RefreshNotice result={overview} label="Company overview" />
+        <SourceNotice.Provider value={overview.notice}>
+          <div key={page + ':' + ticker + ':' + retry}><Suspense fallback={<Status loading />}>{content()}</Suspense></div>
+        </SourceNotice.Provider>
       </main>
     </div>
   </>

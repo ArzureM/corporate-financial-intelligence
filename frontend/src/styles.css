@@ -163,7 +163,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .muted { color: var(--muted); font-size: 12px; }
 .note, .status { padding: 8px 0; color: var(--muted); font-size: 13px; }
 .status-error { color: #a73030; }
-.retry { margin-top: 6px; }
+.retry { margin: 6px 0 6px 10px; }
+.status-error { overflow-wrap: anywhere; grid-column: 1 / -1; }
 .subhead, .scenario-charts h3 { font-size: 14px; font-weight: 650; margin: 12px 0 5px; }
 
 .table-scroll { max-width: 100%; overflow: auto; }

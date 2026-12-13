@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { createContext, useEffect, useState } from 'react'
 import { requestJson } from './api-requests'
 
 export const DATE = 'Fiscal Period End'
@@ -8,7 +8,13 @@ export type Company = { ticker: string; name: string; cik: string }
 export type Ratios = { definitions: Record<string, Record<string, string>>; history: Row[] }
 export type Forecast = { forecasts: Row[]; backtesting: Row[]; holdout: Row[]; details: Row[]; point_in_time: boolean }
 type Fact = { derived?: boolean; status?: string; reason?: string; formula?: string; tag?: string; filed?: string; accession?: string; start?: string; filing_url?: string }
+export const SourceNotice = createContext<string | undefined>(undefined)
+export type Freshness = {
+  state: string; last_success: string | null; latest_filing: string | null; cache_created_at: string | null
+  refresh_attempt_at: string | null; refresh_failure: string | null; expires_at: string | null
+}
 export type Quality = {
+  freshness?: Freshness
   source_origin: string | null
   source_mode: string | null
   predecessor?: { cik: string; effective: string; filing_url: string; name: string } | null
@@ -27,39 +33,107 @@ export const reportPath = (ticker: string, kind: string, years = 10) => companyP
 const apiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '')
 export const apiUrl = (path: string) => apiBase + path
 
-type Result<T> = { data?: T; error?: string; loading: boolean }
-const recent = new Map<string, { data: unknown; savedAt: number }>()
+export type Result<T> = {
+  data?: T; error?: string; loading: boolean; savedAt?: number; retry?: () => void
+  notice?: string; attemptedAt?: number
+}
+type Entry = { data: unknown; savedAt: number; expiresAt: number; notice?: string }
+const recent = new Map<string, Entry>()
+const FRESH_MS = 20_000
+const RETAIN_MS = 86_400_000
+
+function entryFor(data: unknown): Entry {
+  const savedAt = Date.now()
+  const rows = (Array.isArray(data) ? data : [data]).filter(item => item && typeof item === 'object')
+  const warnings = new Set<string>()
+  let expiresAt = savedAt + RETAIN_MS
+  for (const row of rows) {
+    const cutoff = Date.parse(row['Cache Expires At'] ?? row.freshness?.expires_at)
+    if (Number.isFinite(cutoff)) expiresAt = Math.min(expiresAt, cutoff)
+    const failure = row['Refresh Failure'] ?? row.freshness?.refresh_failure
+    const state = row.Freshness ?? row.freshness?.state
+    if (failure || state === 'stale') {
+      const attempt = row['Refresh Attempt At'] ?? row.freshness?.refresh_attempt_at
+      const retrieved = row['Fetched At'] ?? row.freshness?.last_success
+      const mode = row['Source Mode'] ?? row.freshness?.source_mode
+      warnings.add((Array.isArray(data) && row.Ticker ? row.Ticker + ' · ' : '') +
+        (failure ? 'SEC refresh failed (' + String(failure).replaceAll('_', ' ') + ') at ' + attempt + '. ' : '') +
+        'Using ' + (mode === 'stale' ? 'stale cached filings' : 'an offline ' + mode) + '. ' +
+        (retrieved ? 'Last successful retrieval ' + retrieved + '.' : 'Retrieval time unavailable.'))
+    }
+  }
+  return { data, savedAt, expiresAt, notice: [...warnings].join(' ') || undefined }
+}
+
+function usable(entry: Entry, now: number) {
+  return entry.savedAt <= now && now < entry.expiresAt
+}
 
 export function useApi<T>(url: string | null, priority = 1): Result<T> {
   const [result, setResult] = useState<Result<T> & { url: string }>({ url: '', loading: true })
+  const [attempt, setAttempt] = useState(0)
   const key = url?.replace(/\?retry=\d+$/, '')
 
   useEffect(() => {
     if (!url || !key) return
-    const saved = recent.get(key)
-    if (saved && Date.now() - saved.savedAt < 20000 && !/\?retry=[1-9]/.test(url)) {
-      setResult({ url, data: saved.data as T, loading: false })
-      return
-    }
     let current = true
-    const request = requestJson(apiUrl(url), { hosted: Boolean(apiBase), priority })
-    void request.promise.then(data => {
-      if (!current) return
-      recent.delete(key)
-      recent.set(key, { data, savedAt: Date.now() })
-      if (recent.size > 64) recent.delete(recent.keys().next().value!)
-      setResult({ url, data: data as T, loading: false })
-    }, error => {
-      if (current) setResult({
-        url, data: recent.get(key)?.data as T | undefined, loading: false,
-        error: error instanceof Error ? error.message : 'Unable to load data.',
+    let timer: number | undefined
+    let retained: Entry | undefined
+    const expire = () => {
+      if (!current || !retained) return
+      const now = Date.now()
+      if (!usable(retained, now)) {
+        if (recent.get(key) === retained) recent.delete(key)
+        retained = undefined
+        setResult({ url, loading: false, error: 'Cached data expired. Refresh to continue.' })
+      } else {
+        window.clearTimeout(timer)
+        timer = window.setTimeout(expire, Math.min(60_000, retained.expiresAt - now))
+      }
+    }
+    const display = (entry: Entry, error?: string) => {
+      retained = entry
+      setResult({ url, data: entry.data as T, savedAt: entry.savedAt, notice: entry.notice,
+        error, attemptedAt: error ? Date.now() : undefined, loading: false })
+      expire()
+    }
+    window.addEventListener('focus', expire)
+    document.addEventListener('visibilitychange', expire)
+    const saved = recent.get(key)
+    const now = Date.now()
+    if (saved && !usable(saved, now)) recent.delete(key)
+    let request: ReturnType<typeof requestJson> | undefined
+    if (saved && usable(saved, now) && now - saved.savedAt < FRESH_MS && !attempt && !/\?retry=[1-9]/.test(url)) {
+      display(saved)
+    } else {
+      setResult({ url, loading: true })
+      request = requestJson(apiUrl(url), { hosted: Boolean(apiBase), priority })
+      void request.promise.then(data => {
+        if (!current) return
+        const entry = entryFor(data)
+        recent.delete(key)
+        recent.set(key, entry)
+        if (recent.size > 64) recent.delete(recent.keys().next().value!)
+        display(entry)
+      }, error => {
+        if (!current) return
+        const fallback = recent.get(key)
+        const message = error instanceof Error ? error.message : 'Unable to load data.'
+        if (fallback && usable(fallback, Date.now())) display(fallback, message)
+        else setResult({ url, loading: false, error: message + (saved ? ' Cached data expired.' : '') })
       })
-    })
-    return () => { current = false; request.release() }
-  }, [url, key, priority])
+    }
+    return () => {
+      current = false
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', expire)
+      document.removeEventListener('visibilitychange', expire)
+      request?.release()
+    }
+  }, [url, key, priority, attempt])
 
   if (!url || !key) return { loading: false }
-  return result.url === url ? result : { loading: true, data: recent.get(key)?.data as T | undefined }
+  return result.url === url ? { ...result, retry: () => setAttempt(value => value + 1) } : { loading: true }
 }
 
 export function useCompanySearch(query: string, open: boolean) {

@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
 from backend.company_directory import DEFAULTS, directory, seconds
-from backend.data import ROOT, get_company, normalize, resolve
+from backend.data import ROOT, freshness, freshness_columns, get_company, normalize, resolve
 from backend.derived_cache import AnnualResponseCache, RevisedFiles
 from backend.public_api import PublicAdmission, cors_origins, projection_body_limit
 from backend.projection import ProjectionRequest, readiness, run_model
@@ -40,7 +40,7 @@ app.middleware("http")(projection_body_limit)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins(PUBLIC),
-    allow_methods=["GET", "POST"], allow_headers=["Content-Type"], expose_headers=["Retry-After"],
+    allow_methods=["GET", "POST"], allow_headers=["Content-Type"], expose_headers=["Retry-After", "X-CFIE-Refresh", "X-CFIE-Refresh-Attempt"],
 )
 DATE = "Fiscal Period End"
 STATEMENTS = {
@@ -234,7 +234,7 @@ def company_identity(ticker: str):
 def overview(ticker: str):
     frame = get_company(ticker)
     company = verified_company(frame, resolve(ticker))
-    source = {"Source": frame.attrs.get("source"), "Source Origin": frame.attrs.get("source_origin"),
+    source = {**freshness_columns(frame), "Source": frame.attrs.get("source"), "Source Origin": frame.attrs.get("source_origin"),
               "Source Mode": frame.attrs.get("source_mode"), "Fetched At": frame.attrs.get("fetched_at"),
               "CIK": frame.attrs.get("cik"), "Industry Profile": frame.attrs.get("industry_profile", "general")}
 
@@ -289,9 +289,12 @@ def period_statements(ticker: str, period: Literal["annual", "quarter", "ttm"], 
         columns = ["Period", "Start", DATE, "Fiscal Quarter", "Metric", "Value (USD)", "Status", "Provenance"]
         if scope == "modeling":
             columns[5:6] = ["Value", "Unit"]
-        return Response(pd.DataFrame(export, columns=columns).to_csv(index=False), media_type="text/csv",
+        output = pd.DataFrame(export, columns=columns).assign(
+            Ticker=normalize(ticker), CIK=frame.attrs.get("cik"), Source=frame.attrs.get("source"),
+            **{"SEC Retrieved At": frame.attrs.get("fetched_at"), **freshness_columns(frame)})
+        return Response(output.to_csv(index=False), media_type="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="{normalize(ticker)}-{section}-{period}.csv"'})
-    return {"period": period, "source": frame.attrs.get("source"), "source_mode": frame.attrs.get("source_mode"),
+    return {"period": period, "freshness": freshness(frame), "source": frame.attrs.get("source"), "source_mode": frame.attrs.get("source_mode"),
             "fetched_at": frame.attrs.get("fetched_at"), "notice": notice, "rows": rows,
             **({"definitions": definitions} if definitions is not None else {})}
 
@@ -403,7 +406,7 @@ def benchmark(tickers: Annotated[str | None, Query(max_length=336)] = None, year
                 raise
             return [{"Ticker": company.ticker, "Company": company.name, "Source": "Unavailable", "Availability": error.detail}]
         return records(dated(pd.DataFrame(frame, copy=False).tail(years)).assign(
-            Source=frame.attrs.get("source"), **{"Source Mode": frame.attrs.get("source_mode"),
+            Source=frame.attrs.get("source"), **{**freshness_columns(frame), "Source Mode": frame.attrs.get("source_mode"),
             "Fetched At": frame.attrs.get("fetched_at"), "Industry Profile": frame.attrs.get("industry_profile", "general")}))
 
     peer_workers = seconds("CFI_PEER_WORKERS", 4, maximum=4)
@@ -441,7 +444,7 @@ def validation(ticker: str):
         "industry_profile": frame.attrs.get("industry_profile", "general"),
         "has_archived_reconciliation": baseline in archive,
         "coverage": "partial" if missing else "extracted", "source": frame.attrs.get("source"),
-        "source_origin": frame.attrs.get("source_origin"),
+        "source_origin": frame.attrs.get("source_origin"), "freshness": freshness(frame),
         "source_mode": frame.attrs.get("source_mode"), "fetched_at": frame.attrs.get("fetched_at"),
         "source_url": f"https://data.sec.gov/api/xbrl/companyfacts/CIK{facts_cik}.json",
         "completeness": (1 - missing / statements.size) * 100,
@@ -484,6 +487,7 @@ def download(ticker: str, kind: Literal["financials", "income", "balance", "cash
             ("Data source", "Source", frame.attrs.get("source")),
             ("Data source", "SEC retrieval time", frame.attrs.get("fetched_at")),
         ))
+        rows.extend(("Data source", key, value) for key, value in freshness_columns(frame).items())
         rows.extend(("Unresolved filing conflicts", end, names)
                     for end, names in frame.attrs.get("filing_conflicts", {}).items())
         rows.extend(("Commentary", key, value)
@@ -499,7 +503,7 @@ def download(ticker: str, kind: Literal["financials", "income", "balance", "cash
     else:
         report = statements_frame(frame, None if kind == "financials" else kind, years)
     if kind != "research":
-        report = report.assign(Source=frame.attrs.get("source"), **{"SEC Retrieved At": frame.attrs.get("fetched_at")})
+        report = report.assign(Source=frame.attrs.get("source"), **{"SEC Retrieved At": frame.attrs.get("fetched_at"), **freshness_columns(frame)})
     return Response(report.replace([np.inf, -np.inf], np.nan).to_csv(index=False),
                     media_type="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="{normalize(ticker)}-{kind}.csv"'})

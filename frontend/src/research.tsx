@@ -2,7 +2,7 @@ import { lazy, useState } from 'react'
 import type { FormEvent } from 'react'
 import { companyPath, DATE, reportPath, useApi, useCompanySearch } from './api'
 import type { Company, Forecast, Quality, Ratios, Row } from './api'
-import { DataTable, DownloadLink, money, number, Panel, percent, Status, valueFor } from './components'
+import { DataTable, DownloadLink, money, number, Panel, percent, RefreshNotice, Status, valueFor } from './components'
 
 const Chart = lazy(() => import('./chart'))
 
@@ -44,6 +44,10 @@ export function Overview({ ticker, data }: { ticker: string; data?: Row }) {
     ] },
   ]
   return <div className="overview-content">
+    <RefreshNotice result={history} label="Historical financials" />
+    <RefreshNotice result={insights} label="Commentary" />
+    <RefreshNotice result={forecast} label="Forecast" />
+    <RefreshNotice result={quality} label="Filing evidence" />
     <section aria-labelledby="financial-summary">
       <h2 id="financial-summary">Financial summary</h2>
       <div className="overview-pair">
@@ -139,7 +143,8 @@ export function Statements({ ticker }: { ticker: string }) {
     if (commonSize) return typeof value === 'number' && typeof base === 'number' && base > 0 ? 100 * value / base : null
     return value
   }
-  return <Panel className="statement-sheet" title={sectionLabels[section]} action={<DownloadLink href={annual ? reportPath(ticker, section, years) : periodPath + '&format=csv'} />}>
+  return <Panel className="statement-sheet" title={sectionLabels[section]} action={(annual ? result.data : periodic.data) && <DownloadLink href={annual ? reportPath(ticker, section, years) : periodPath + '&format=csv'} />}>
+    <RefreshNotice result={annual ? result : periodic} label="Statements" />
     <div className="controls">
       {Object.entries(sectionLabels).map(([key, label]) => <button key={key} aria-pressed={key === section}
         onClick={() => { setSection(key as keyof typeof statements); setTrend(''); if (key === 'cash') setCommonSize(false) }}>{label}</button>)}
@@ -217,6 +222,7 @@ function PeerComparison({ companies, selected, metric, dollars, comparePeriods =
     return descending ? y - x : x - y
   })
   return <Panel title="Peer comparison" className="peer-ledger" action={<button onClick={() => setDescending(!descending)} aria-label="Toggle metric sort">Value {descending ? '↓' : '↑'}</button>}>
+    <RefreshNotice result={result} label="Peer comparison" />
     {!selected.length ? <Status empty="Select at least one peer." /> : result.data ? <>
       {comparePeriods && <div className="controls">
         <label>Fiscal comparison <select value={period} onChange={event => setPeriod(event.target.value)}><option value="">Latest reported</option>{[...years].reverse().map(row => <option key={row.Year} value={String(row.Year)}>{row.Year}</option>)}</select></label>
@@ -244,6 +250,7 @@ export function RatioPage({ ticker, peers }: { ticker: string; peers: PeerOption
   const current = history.at(-1)?.[metric], previous = history.at(-2)?.[metric]
   const change = typeof current === 'number' && typeof previous === 'number' ? current - previous : null
   return <div className="stack ratios-workspace">
+    <RefreshNotice result={result} label="Ratio history" />
     <Panel title="Ratio history" action={<DownloadLink href={reportPath(ticker, 'ratios')} />}>
       <div className="ratio-categories" aria-label="Ratio categories">{Object.entries(definitions).map(([group, metrics]) =>
         <button key={group} aria-pressed={category === group} onClick={() => setMetric(Object.keys(metrics)[0])}>{group}</button>)}</div>
@@ -292,6 +299,7 @@ function PeerPicker({ peers }: { peers: PeerOptions }) {
     {full ? <span className="muted">Up to {peers.limit} issuers. Remove a peer to add another.</span>
       : query.trim() && <div role="group" aria-label="Peer search results">
         {options.map(company => <button key={company.ticker} onClick={() => add(company)}>{company.ticker} · {company.name}</button>)}
+        <RefreshNotice result={search} label="Peer search" />
         {!options.length && <Status {...search} loadingText="Searching the SEC directory…" empty="No matching new issuers." />}
       </div>}
   </div>
@@ -326,6 +334,8 @@ export function ForecastPage({ ticker }: { ticker: string }) {
   const selectedScore = result.data?.backtesting.find(row => row.Model === evaluationModel)
   const holdoutScore = result.data?.holdout.find(row => row.Model === evaluationModel)
   return <div className="stack">
+    <RefreshNotice result={history} label="Annual history" />
+    <RefreshNotice result={result} label="Forecast" />
     <Panel title="Annual revenue forecast" action={<span className="muted">USD billions</span>}>
       <div className="controls">
         <label>Model <select aria-label="Model" value={model} onChange={event => setModel(event.target.value)}>
@@ -344,7 +354,7 @@ export function ForecastPage({ ticker }: { ticker: string }) {
       {history.data && result.data
         ? <Chart data={points} keys={['Actual', 'Projected']} x="Year" dashed={['Projected']} lastObserved={String(years.at(-1)?.Year ?? '')} />
         : <div className="chart-placeholder forecast-placeholder">
-          <Status loading={!history.error && !result.error && (history.loading || result.loading)} error={history.error || result.error} />
+          <Status {...(!history.data ? history : result)} />
         </div>}
       {result.data ? <DataTable rows={result.data.forecasts} columns={[
         { key: 'Fiscal Year' }, { key: 'Forecast Revenue', render: money }, { key: 'Model' },
@@ -402,6 +412,7 @@ export function ScenarioPage({ ticker }: { ticker: string }) {
   const finalRows = scenarios.filter(row => String(row['Fiscal Year']) === finalYear)
   const baseRevenue = finalRows.find(row => row.Scenario === 'Base Case')?.Revenue
   return <div className="stack"><Panel title="Scenario assumptions">
+    <RefreshNotice result={result} label="Scenario assumptions" />
     <div className="controls">
       {['Pessimistic', 'Base Case', 'Optimistic', 'Custom'].map(name => <button key={name} aria-pressed={name === scenario} onClick={() => setScenario(name)}>{name}</button>)}
       <label>Horizon <select aria-label="Horizon" value={horizon} onChange={event => setHorizon(+event.target.value)}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} years</option>)}</select></label>
@@ -442,6 +453,7 @@ function ModelingQuality({ ticker }: { ticker: string }) {
   const [period, setPeriod] = useState('')
   const result = useApi<ModelingChecks>(period ? companyPath(ticker, 'validation/modeling?period=' + period) : null)
   return <Panel title="Modeling input validation">
+    <RefreshNotice result={result} label="Modeling validation" />
     <label>Validation period <select value={period} onChange={event => setPeriod(event.target.value)}>
       <option value="">Select a period</option><option value="annual">Annual</option><option value="quarter">Quarterly</option>
     </select></label>
@@ -458,6 +470,7 @@ export function DataQuality({ ticker }: { ticker: string }) {
   const data = result.data
   if (!data) return <Status {...result} />
   return <div className="content-grid quality-workspace">
+    <RefreshNotice result={result} label="Filing evidence" />
     <Panel title="Statement data coverage">
       <dl className="metrics">
         <div><dt>Financial source</dt><dd>{data.source_mode === 'snapshot' ? data.source_origin : <a href={data.source_url}>{data.source_origin}</a>}</dd></div>
@@ -467,7 +480,15 @@ export function DataQuality({ ticker }: { ticker: string }) {
         <div><dt>Accounting equation</dt><dd>{data.accounting_checks_passed} pass · {data.accounting_checks_failed} fail · {data.accounting_checks_unknown} unavailable</dd></div>
         <div><dt>Independent verification</dt><dd>{data.has_archived_reconciliation ? "Archived extraction only" : "No independent reconciliation"}</dd></div>
       </dl>
-      {data.fetched_at && <p className="note">SEC retrieval time {data.fetched_at}</p>}
+      <details><summary>Source and refresh history</summary><dl className="metrics">
+        <div><dt>Source status</dt><dd>{data.freshness?.state ?? data.source_mode}</dd></div>
+        <div><dt>Latest source filing</dt><dd>{data.freshness?.latest_filing ?? 'Unknown'}</dd></div>
+        <div><dt>Last successful SEC retrieval</dt><dd>{data.fetched_at ?? 'Unknown'}</dd></div>
+        <div><dt>Cache created</dt><dd>{data.freshness?.cache_created_at ?? 'Unknown'}</dd></div>
+        <div><dt>Latest SEC refresh attempt</dt><dd>{data.freshness?.refresh_attempt_at ?? 'No recorded attempt'}</dd></div>
+        <div><dt>Refresh failure</dt><dd>{data.freshness?.refresh_failure?.replaceAll('_', ' ') ?? 'None recorded'}</dd></div>
+        <div><dt>Cache expiration</dt><dd>{data.freshness?.expires_at ?? 'Offline source'}</dd></div>
+      </dl></details>
       {data.predecessor && <p className="note">Annual figures in this view are from {data.predecessor.name}
         {' '}before the {data.predecessor.effective} succession. <a href={data.predecessor.filing_url}>SEC succession filing</a></p>}
       <div className="controls">

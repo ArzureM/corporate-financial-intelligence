@@ -1,7 +1,7 @@
 import { lazy, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiUrl, companyPath, useApi } from './api'
-import { DataTable, money, Panel, ScrollTable, Status } from './components'
+import { DataTable, money, Panel, RefreshNotice, ScrollTable, Status } from './components'
 
 const Chart = lazy(() => import('./chart'))
 const scenarios = ['base', 'optimistic', 'pessimistic'] as const
@@ -383,6 +383,7 @@ export default function FinancialModeling({ ticker, saved, onModel }: ModelProps
   const state = status.data
   return <div className="content-grid financial-modeling">
     <Panel title="Financial modeling">
+      <RefreshNotice result={status} label="Model inputs" />
       {!state ? <Status {...status} /> : <>
         {state.blocked && <p>Historical fiscal close {state.anchor_end} · {state.blocked}</p>}
         <details><summary>Historical financial inputs</summary>

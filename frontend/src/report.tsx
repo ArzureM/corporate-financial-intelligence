@@ -1,12 +1,13 @@
 import { companyPath, DATE, reportPath, useApi } from './api'
 import type { Forecast, Quality, Row } from './api'
-import { DownloadLink, money, percent, Status, valueFor } from './components'
+import { DownloadLink, money, percent, RefreshNotice, Status, valueFor } from './components'
 
 export default function Reports({ ticker, latest }: { ticker: string; latest: Row }) {
   const insights = useApi<Record<string, string>>(companyPath(ticker, 'insights'))
   const forecast = useApi<Forecast>(companyPath(ticker, 'forecast?horizon=3'))
   const quality = useApi<Quality>(companyPath(ticker, 'validation'))
   const peers = useApi<Row[]>('/api/benchmark?years=10')
+  const ready = [quality, insights, forecast, peers].every(item => !item.loading && !item.error)
   const year = String(latest[DATE]).slice(0, 4)
   const comparables = (peers.data ?? []).filter(row => String(row[DATE]).slice(0, 4) === year && typeof row.Revenue === 'number')
   const rank = typeof latest.Revenue === 'number' && comparables.some(row => row.Ticker === ticker)
@@ -28,9 +29,13 @@ export default function Reports({ ticker, latest }: { ticker: string; latest: Ro
   return <article className="research-document">
     <header className="report-title">
       <div><p className="report-imprint">CFIE Research · {ticker}</p><h2>Annual research report</h2><p>{latest.Company ?? ticker} · Fiscal close {latest[DATE]}</p></div>
-      <div className="report-actions"><DownloadLink href={reportPath(ticker, 'research')}>Download report</DownloadLink><button onClick={() => window.print()}>Print / PDF</button></div>
+      {ready && <div className="report-actions"><DownloadLink href={reportPath(ticker, 'research')}>Download report</DownloadLink><button onClick={() => window.print()}>Print / PDF</button></div>}
     </header>
     <div className="report-body">
+      <RefreshNotice result={insights} label="Commentary" />
+      <RefreshNotice result={forecast} label="Forecast" />
+      <RefreshNotice result={quality} label="Filing evidence" />
+      <RefreshNotice result={peers} label="Peer comparison" />
       <section className="report-lead"><h3>Executive summary</h3><p>Annual revenue was {money(latest.Revenue)}, with net income of {money(latest['Net Income'])} and free cash flow of {money(latest['Free Cash Flow'])}.</p></section>
       <section><h3>Financial performance</h3><dl className="report-financials">
         <div><dt>Revenue growth</dt><dd>{percent(latest['Revenue Growth (%)'])}</dd></div>
@@ -50,6 +55,8 @@ export default function Reports({ ticker, latest }: { ticker: string; latest: Ro
         {quality.data ? <p>Statement field coverage is {percent(quality.data.completeness)} across {quality.data.periods} periods. {quality.data.accounting_checks_passed} periods passed the accounting equation check. Coverage measures observed fields. Annual figures may reflect later restatements.</p> : <Status {...quality} />}
       </section>
       <section><h3>Source references</h3><p>{latest.Source} · {latest['Fetched At'] ?? 'Retrieval time unavailable'}</p>
+        <p>Latest source filing {latest['Last Filing Date'] ?? 'unknown'} · {latest.Freshness ?? 'Status unavailable'}
+          {latest['Refresh Failure'] && ' · Refresh failed at ' + latest['Refresh Attempt At']}</p>
         <p><a href={quality.data?.source_url}>SEC Company Facts</a> · <a href="#quality">Filing provenance</a></p>
         <div className="report-actions"><DownloadLink href={reportPath(ticker, 'financials')}>Financial statements</DownloadLink><DownloadLink href={reportPath(ticker, 'ratios')}>Financial ratios</DownloadLink></div>
       </section>

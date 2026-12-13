@@ -25,6 +25,40 @@ _cache_lock = Lock()
 _cache = {}
 _revisions = count(1)
 logger = logging.getLogger(__name__)
+MAX_CACHE_AGE = 86400
+
+
+def timestamp(instant):
+    return datetime.fromtimestamp(instant, timezone.utc).isoformat(timespec="seconds")
+
+
+def refresh_failure(error):
+    if isinstance(error, requests.Timeout):
+        return "timeout"
+    if getattr(getattr(error, "response", None), "status_code", None) == 429:
+        return "rate_limited"
+    if isinstance(error, requests.RequestException):
+        return "upstream_unavailable"
+    return "invalid_data"
+
+
+def freshness(frame):
+    attrs = frame.attrs
+    mode = attrs.get("source_mode")
+    state = "offline" if mode in ("snapshot", "captured") else mode
+    if attrs.get("refresh_failure") and state != "stale":
+        state = "fallback"
+    return {"state": state, "source_mode": mode, "last_success": attrs.get("fetched_at"),
+            "latest_filing": attrs.get("latest_filing"), "cache_created_at": attrs.get("cache_created_at"),
+            "refresh_attempt_at": attrs.get("refresh_attempt_at"), "refresh_failure": attrs.get("refresh_failure"),
+            "expires_at": attrs.get("expires_at")}
+
+
+def freshness_columns(frame):
+    info = freshness(frame)
+    return {"Freshness": info["state"], "Last Filing Date": info["latest_filing"],
+            "Cache Created At": info["cache_created_at"], "Refresh Attempt At": info["refresh_attempt_at"],
+            "Refresh Failure": info["refresh_failure"], "Cache Expires At": info["expires_at"]}
 
 # The successor's 10-Q and the predecessor's 8-K document the continuity.
 SUCCESSIONS = {
@@ -81,6 +115,9 @@ def process_facts(company, facts):
     frame.attrs["provenance"] = {
         end: values for end, values in frame.attrs["provenance"].items() if end < effective
     }
+    frame.attrs["filing_conflicts"] = {
+        end: names for end, names in frame.attrs.get("filing_conflicts", {}).items() if end < effective
+    }
     frame.attrs["revenue_observations"] = [
         item for item in frame.attrs["revenue_observations"] if item["end"] < effective
     ]
@@ -100,12 +137,16 @@ def read_cached_facts(company, ttl, allow_stale=False):
     try:
         record = read_json(cache_dir() / "facts" / f"{company.cik}.json")
         age = time() - record["saved_at"]
-        if not 0 <= age < (max(86400, ttl) if allow_stale else ttl):
+        if not 0 <= age < (MAX_CACHE_AGE if allow_stale else ttl):
             return None, age
         facts = record["payload"]
         frame = process_facts(company, facts)
         mode = "stale" if age >= ttl else "cached"
-        fetched_at = datetime.fromtimestamp(record["saved_at"], timezone.utc).isoformat(timespec="seconds")
+        fetched_at = timestamp(record["saved_at"])
+        frame.attrs.update(cache_created_at=fetched_at, expires_at=timestamp(record["saved_at"] + MAX_CACHE_AGE))
+        attempted = record.get("attempted_at")
+        if isinstance(attempted, (int, float)) and 0 <= attempted <= record["saved_at"]:
+            frame.attrs["refresh_attempt_at"] = timestamp(attempted)
         source = "Cached SEC Company Facts" if mode == "cached" else "Stale SEC Company Facts"
         return with_source(frame, source_for(frame, source), mode, fetched_at), age
     except (OSError, ValueError, TypeError, AttributeError, KeyError, OverflowError):
@@ -164,6 +205,7 @@ class CacheEntry:
     live_at: float | None = None
     error: tuple[int, str] = (503, "Financial data temporarily unavailable.")
     period_refresh_attempted: bool = False
+    error_headers: dict | None = None
 
 
 def with_source(frame, source, mode, fetched_at=None):
@@ -197,27 +239,28 @@ def get_company(ticker, *, require_period_contexts=False):
                             and not cached.period_refresh_attempted)
         if cached and now < cached.expires and not refresh_snapshot:
             if cached.frame is None:
-                raise HTTPException(*cached.error)
+                raise HTTPException(*cached.error, headers=cached.error_headers)
             if cached.frame.attrs["source_mode"] == "live":
                 return label_company(with_source(cached.frame, source_for(cached.frame, "Cached SEC Company Facts"), "cached",
                                                  cached.frame.attrs["fetched_at"]), company)
             return label_company(cached.frame, company)
 
-        ttl = seconds("CFI_CACHE_TTL", 3600)
+        ttl = seconds("CFI_CACHE_TTL", 3600, maximum=MAX_CACHE_AGE)
         frame, age = read_cached_facts(company, ttl, allow_stale=not identity)
         snapshot = next((symbol for symbol in COMPANIES if BenchmarkEngine.COMPANIES[symbol] == cik), None)
         snapshots_allowed = os.getenv("CFI_ALLOW_SNAPSHOTS", "1") == "1"
         prefer_snapshot = os.getenv("CFI_PREFER_SNAPSHOTS", "0") == "1"
         expiry = ttl
-        live_at = None
+        live_at = attempted_at = failure_code = None
         error = (503, "Financial data temporarily unavailable. Try again shortly.") if (
             identity or os.getenv("CFI_PUBLIC") == "1"
         ) else (503, "No local financial data for this issuer. Set SEC_USER_AGENT to retrieve SEC filings.")
         if frame is not None:
-            expiry = 60 if frame.attrs["source_mode"] == "stale" else max(1, ttl - age)
+            expiry = min(60, MAX_CACHE_AGE - age) if frame.attrs["source_mode"] == "stale" else ttl - age
         if frame is None and snapshot and snapshots_allowed and prefer_snapshot and not require_period_contexts:
             frame = bundled_snapshot(snapshot)
         if frame is None and identity:
+            attempted_at = time()
             try:
                 engine = BenchmarkEngine()
                 client = RecordingSECClient()
@@ -236,24 +279,32 @@ def get_company(ticker, *, require_period_contexts=False):
                 if client.facts is not None:
                     if not frame.attrs.get("predecessor"):
                         with_period_statements(frame, client.facts)
-                    write_facts_cache(cik, {"saved_at": saved_at, "payload": client.facts})
+                    write_facts_cache(cik, {"saved_at": saved_at, "attempted_at": attempted_at, "payload": client.facts})
                 live_at = monotonic()
                 frame = with_source(frame, source_for(frame, "Live SEC EDGAR Company Facts"), "live",
-                                    datetime.fromtimestamp(saved_at, timezone.utc).isoformat(timespec="seconds"))
+                                    timestamp(saved_at))
+                frame.attrs.update(cache_created_at=timestamp(saved_at), expires_at=timestamp(saved_at + MAX_CACHE_AGE))
                 logging.getLogger("uvicorn.error").info("SEC Company Facts fetched for %s at %s",
                                                        company.ticker, frame.attrs["fetched_at"])
             except UnsupportedFinancials as unsupported:
+                frame = None
+                failure_code = "unsupported"
                 error = (422, str(unsupported))
                 expiry = 60
             except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as failure:
+                failure_code = refresh_failure(failure)
                 logger.warning("SEC refresh failed for %s (%s)", company.ticker, type(failure).__name__)
                 expiry = 60
-                if cached and cached.live_at is not None and now - cached.live_at < 86400:
+                if (cached and cached.live_at is not None
+                        and 0 <= monotonic() - cached.live_at < MAX_CACHE_AGE):
                     live_at = cached.live_at
+                    expiry = min(expiry, live_at + MAX_CACHE_AGE - monotonic())
                     frame = with_source(cached.frame, source_for(cached.frame, "Cached SEC data after refresh failure"), "stale",
                                         cached.frame.attrs["fetched_at"])
                 else:
-                    frame, _ = read_cached_facts(company, ttl, allow_stale=True)
+                    frame, age = read_cached_facts(company, ttl, allow_stale=True)
+                    if frame is not None:
+                        expiry = min(expiry, MAX_CACHE_AGE - age)
 
         if frame is None and snapshot and os.getenv("CFI_ALLOW_CAPTURES", "1" if snapshots_allowed else "0") == "1":
             try:
@@ -263,14 +314,26 @@ def get_company(ticker, *, require_period_contexts=False):
         if (frame is None or frame.empty) and snapshot and snapshots_allowed:
             frame = bundled_snapshot(snapshot)
         if frame is None or frame.empty:
-            remember(cik, CacheEntry(None, monotonic() + 60, error=error))
-            raise HTTPException(*error)
+            headers = {"X-CFIE-Refresh": failure_code or "unavailable"}
+            if attempted_at is not None:
+                headers["X-CFIE-Refresh-Attempt"] = timestamp(attempted_at)
+            remember(cik, CacheEntry(None, monotonic() + 60, error=error, error_headers=headers))
+            raise HTTPException(*error, headers=headers)
         frame.index = pd.DatetimeIndex(frame.index)
         frame = frame.sort_index()
         frame = label_company(frame, company)
         # A revision identifies one normalized load, even when filing dates and
         # retrieval labels are unchanged. The derived cache holds no frames.
         frame.attrs["revision"] = next(_revisions)
+        frame.attrs.setdefault("cache_created_at", timestamp(time()))
+        if attempted_at is not None:
+            frame.attrs["refresh_attempt_at"] = timestamp(attempted_at)
+        frame.attrs["refresh_failure"] = failure_code
+        frame.attrs["latest_filing"] = max(
+            (item["filed"] for values in frame.attrs.get("provenance", {}).values()
+             for item in values.values() if item.get("filed") and item.get("status") != "conflict"),
+            default=None,
+        )
         remember(cik, CacheEntry(frame, monotonic() + expiry, live_at,
-                                 period_refresh_attempted=require_period_contexts and bool(identity)))
+                                 period_refresh_attempted=attempted_at is not None))
         return frame

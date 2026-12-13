@@ -7,6 +7,7 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.company_directory import ROOT
+from backend.data import freshness
 from backend.derived_cache import RevisedFiles
 from src.forecast_engine import ForecastEngine
 from src.issuer import canonical_cik
@@ -148,7 +149,8 @@ def historical_inputs(frame, company):
         reference = references.get((company.ticker, end, name))
         accessions = fact_accessions(cell)
         verified = bool(reference and value is not None and abs(value - reference[0]) <= reference[1]
-                        and accessions == {reference[3]} and frame.attrs.get("source_mode") != "stale")
+                        and accessions == {reference[3]} and frame.attrs.get("source_mode") != "stale"
+                        and not frame.attrs.get("refresh_failure"))
         history[name] = evidence(value, "historical" if value is not None else "missing",
                                  frame.attrs.get("source"), verified=verified,
                                  filing_url=reference[2] if verified else cell.get("filing_url"), fact=cell)
@@ -230,7 +232,7 @@ def readiness(frame, company):
             ForecastEngine(frame)
         except ValueError as error:
             gaps.append(str(error))
-    return {"anchor_end": end, "anchor_start": latest["start"] if latest else None, "history": history,
+    return {"freshness": freshness(frame), "anchor_end": end, "anchor_start": latest["start"] if latest else None, "history": history,
             "defaults": defaults, "missing": gaps, "blocked": blocked, "share_eligibility": share_eligibility(company),
             "mode": "unavailable" if blocked or gaps else "automated", "tax_notice": TAX_NOTICE}
 

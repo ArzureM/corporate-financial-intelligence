@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiUrl, companyPath, useApi } from './api'
-import { DataTable, number, Panel, ScrollTable, Status } from './components'
+import { DataTable, number, Panel, RefreshNotice, ScrollTable, Status } from './components'
 import type { ModelInputs } from './financial-modeling'
 
 const methods = { growth: 'Perpetuity growth', ev_ebit: 'EV / EBIT', ev_ebitda: 'EV / EBITDA' }
@@ -246,6 +246,7 @@ export default function Valuation({ ticker, model }: { ticker: string; model?: M
   const compatible = model && ready.data?.anchor_end === model.anchor_end && !ready.data.blocked
   return <div className="content-grid financial-modeling valuation-workspace">
     <Panel title="Valuation readiness">
+      <RefreshNotice result={ready} label="Valuation inputs" />
       {!ready.data ? <Status {...ready} /> : <>
         <p>{ticker} · Fiscal close {ready.data.anchor_end}{compatible ? ' · ' + model.horizon + '-year FCFF model' : ''}</p>
         {ready.data.blocked ? <p>{ready.data.blocked}</p> : <p>{compatible ? 'Using the last calculated financial model. '

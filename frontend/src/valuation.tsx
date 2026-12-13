@@ -1,0 +1,259 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { apiUrl, companyPath, useApi } from './api'
+import { DataTable, number, Panel, ScrollTable, Status } from './components'
+import type { ModelInputs } from './financial-modeling'
+
+const methods = { growth: 'Perpetuity growth', ev_ebit: 'EV / EBIT', ev_ebitda: 'EV / EBITDA' }
+type Method = keyof typeof methods
+const bridgeFields = {
+  cash: 'Excess cash and equivalents', nonoperating_assets: 'Other nonoperating assets',
+  debt: 'Interest-bearing debt', preferred: 'Preferred equity', nci: 'Noncontrolling interests, including redeemable',
+  other_claims: 'Other senior claims', shares: 'Period-end common shares',
+}
+type BridgeKey = keyof typeof bridgeFields
+const componentFields = [
+  ['risk_free', 'Risk-free rate (%)', -100, 100, 100], ['premium', 'Equity risk premium (%)', 0, 100, 100],
+  ['beta', 'Equity beta', -5, 10, 1], ['debt_cost', 'Marginal pre-tax debt cost (%)', 0, 100, 100],
+  ['tax', 'Applicable tax rate (%)', 0, 100, 100], ['equity', 'Equity market value (USD millions)', 0, 1e9, 1e-6],
+  ['debt', 'Debt market value (USD millions)', 0, 1e9, 1e-6], ['preferred', 'Preferred market value (USD millions)', 0, 1e9, 1e-6],
+  ['preferred_cost', 'Preferred cost (%)', 0, 100, 100],
+] as const
+type Case = 'base' | 'optimistic' | 'pessimistic'
+type Evidence = { value: number | null; kind: string; source: string | null }
+type SensitivityCell = { wacc: number; terminal_input: number; enterprise_value: number | null; reason: string | null; base: boolean }
+type Result = {
+  ticker: string; anchor_end: string; scenario: Case; mode: string; projection_mode: string;
+  missing: string[]; warnings: string[]; equity_missing: BridgeKey[]; per_share_reason: string | null;
+  equity_value: number | null; per_share: number | null; bridge: Record<BridgeKey, Evidence>;
+  model_provenance: { opening?: Record<string, Evidence | null>; drivers?: Record<string, Evidence | null>[] };
+  assumptions: { terminal: { method: Method; source: string }; wacc: { source: string } };
+  wacc: { rate: number; weights: Record<string, number> | null; cost_of_equity: number | null; after_tax_debt_cost: number | null };
+  dcf: { schedule: { year: number; fcff: number; discount_factor: number; present_value: number }[]; terminal_metric: number;
+    pv_fcff: number; terminal_value: number; pv_terminal: number; enterprise_value: number; terminal_share: number | null } | null;
+  sensitivity: SensitivityCell[];
+}
+const usd = (n: number | null) => n === null ? 'Unavailable' : '$' + number(n / 1e6, 2)
+const pct = (n: number | null) => n === null ? 'Unavailable' : number(n * 100, 3) + '%'
+const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_', ' ')
+const labels = Object.entries(bridgeFields) as [BridgeKey, string][]
+
+function GridTable({ cells, method }: { cells: SensitivityCell[]; method: Method }) {
+  const rates = [...new Set(cells.map(cell => cell.wacc))]
+  const groups = rates.map(rate => cells.filter(cell => cell.wacc === rate))
+  const base = cells.find(cell => cell.base)?.enterprise_value
+  return <Panel title="Enterprise value sensitivity">
+    <p>USD millions by WACC and {method === 'growth' ? 'terminal growth' : 'exit multiple'}. Each cell is a separate assumption set.</p>
+    <ScrollTable label="Enterprise value sensitivity"><table className="sensitivity-table">
+      <thead><tr><th scope="col">WACC</th>{groups[0].map(cell =>
+        <th scope="col" key={cell.terminal_input}>{method === 'growth' ? pct(cell.terminal_input) : number(cell.terminal_input) + '×'}</th>)}</tr></thead>
+      <tbody>{groups.map(row => <tr key={row[0].wacc}><th scope="row">{pct(row[0].wacc)}</th>
+        {row.map(cell => <td key={cell.terminal_input} className={cell.base ? 'grid-base'
+          : cell.enterprise_value === null || base == null ? '' : cell.enterprise_value > base ? 'grid-higher' : 'grid-lower'}>
+          {cell.reason ? <details><summary>Unavailable</summary>{cell.reason}</details> : usd(cell.enterprise_value)}
+          {cell.base && <strong> · Base</strong>}
+        </td>)}</tr>)}</tbody>
+    </table></ScrollTable>
+  </Panel>
+}
+
+function Results({ result, focusBridge }: { result: Result; focusBridge: (key: BridgeKey) => void }) {
+  const { dcf, wacc } = result
+  const sourceRows = Object.entries(result.model_provenance.opening ?? {}).map(([name, item]) =>
+    ({ name: title(name), kind: item?.kind ?? 'missing', source: item?.source }))
+  const rates = result.model_provenance.drivers ?? []
+  const sources = [...new Set(rates.flatMap(row => Object.values(row).map(item => item?.source).filter(Boolean)))]
+  function download() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = result.ticker + '-' + result.scenario + '-valuation.json'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  return <>
+    <Panel title={title(result.scenario) + ' valuation estimate'} action={<button onClick={download}>Export valuation JSON</button>}>
+      <p role="status">{title(result.mode)} · FCFF model {result.projection_mode} · Fiscal close {result.anchor_end}</p>
+      {result.missing.length > 0 && <><ul>{result.missing.map(item => <li key={item}>{item}</li>)}</ul>
+        <a href="#modeling">Review financial model inputs</a></>}
+      {dcf && <dl className="valuation-totals">
+        <div><dt>Enterprise value · USD millions</dt><dd>{usd(dcf.enterprise_value)}</dd></div>
+        <div><dt>Common equity · USD millions</dt><dd>{usd(result.equity_value)}</dd></div>
+        <div><dt>Implied value · USD per share</dt><dd>{result.per_share == null ? 'Unavailable' : '$' + number(result.per_share)}</dd></div>
+      </dl>}
+      {result.warnings.map(message => <p className="note" key={message}>{message}</p>)}
+      {result.per_share_reason && <p>{result.per_share_reason}</p>}
+    </Panel>
+    {dcf && <Panel title="Discounted cash flow schedule">
+      <DataTable rows={dcf.schedule.map(row => ({ year: row.year, fcff: usd(row.fcff), factor: number(row.discount_factor, 6),
+        pv: usd(row.present_value) }))} columns={[{ key: 'year', label: 'Fiscal year' }, { key: 'fcff', label: 'FCFF · USD millions' },
+        { key: 'factor', label: 'Discount factor' }, { key: 'pv', label: 'PV · USD millions' }]} />
+      <DataTable rows={[
+        ['Present value of annual FCFF', usd(dcf.pv_fcff)], ['Final ' + ({ growth: 'FCFF', ev_ebit: 'EBIT', ev_ebitda: 'EBITDA' }[result.assumptions.terminal.method]), usd(dcf.terminal_metric)],
+        ['Terminal value', usd(dcf.terminal_value)], ['Present value of terminal value', usd(dcf.pv_terminal)],
+        ['Discounted terminal value / enterprise value', pct(dcf.terminal_share)],
+      ].map(([item, amount]) => ({ item, amount }))} columns={[{ key: 'item', label: 'Reconciliation' }, { key: 'amount', label: 'USD millions or %' }]} />
+    </Panel>}
+    {dcf && <Panel title="Enterprise-to-equity reconciliation">
+      <DataTable rows={labels.map(([key, label]) => ({ item: (key === 'shares' ? '÷ ' : ['cash', 'nonoperating_assets'].includes(key) ? '+ ' : '− ') + label,
+        amount: key === 'shares' && result.bridge[key].value != null ? number(result.bridge[key].value, 0) : usd(result.bridge[key].value),
+        kind: result.bridge[key].kind, source: result.bridge[key].source ?? '—' }))}
+        columns={[{ key: 'item', label: 'Bridge line' }, { key: 'amount', label: 'USD millions or shares' },
+          { key: 'kind', label: 'Evidence' }, { key: 'source', label: 'Source' }]} />
+      {(result.equity_missing.length > 0 || result.per_share_reason === 'Supply compatible period-end common shares.') && <div className="model-gaps">
+        <p>Supply the missing bridge inputs.</p>
+        <ul>{[...result.equity_missing, ...(result.bridge.shares.value === null && !['V', 'META', 'GOOG', 'GOOGL'].includes(result.ticker) ? ['shares' as const] : [])].map(key =>
+          <li key={key}><button className="model-jump" onClick={() => focusBridge(key)}>{bridgeFields[key]}</button></li>)}</ul>
+      </div>}
+    </Panel>}
+    {result.sensitivity.length > 0 && <GridTable cells={result.sensitivity} method={result.assumptions.terminal.method} />}
+    <Panel title="Assumptions and provenance">
+      <p>WACC {pct(wacc.rate)} · {result.assumptions.wacc.source}</p>
+      {wacc.weights && <p>CAPM equity cost {pct(wacc.cost_of_equity)} · After-tax debt cost {pct(wacc.after_tax_debt_cost)}<br />
+        Market weights · Equity {pct(wacc.weights.equity)} · Debt {pct(wacc.weights.debt)} · Preferred {pct(wacc.weights.preferred)}</p>}
+      <p>{methods[result.assumptions.terminal.method]} · {result.assumptions.terminal.source}</p>
+      {sourceRows.length > 0 && <DataTable rows={sourceRows} columns={[{ key: 'name', label: 'Projection input' },
+        { key: 'kind', label: 'Evidence' }, { key: 'source', label: 'Source or derivation' }]} />}
+      {sources.length > 0 && <p>Annual driver sources · {sources.join(' · ')}</p>}
+    </Panel>
+  </>
+}
+
+function Calculator({ model, ticker }: { model: ModelInputs; ticker: string }) {
+  const [scenario, setScenario] = useState<Case>('base')
+  const [mode, setMode] = useState('direct')
+  const [method, setMethod] = useState<Method>('growth')
+  const [draft, setDraft] = useState<Record<string, string>>({})
+  const [result, setResult] = useState<Result>()
+  const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
+  const current = useRef<AbortController | null>(null)
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => () => current.current?.abort(), [])
+  function invalidate() {
+    current.current?.abort()
+    setPending(false)
+    setResult(undefined)
+    setError('')
+  }
+  function change(key: string, value: string) {
+    invalidate()
+    setDraft(old => ({ ...old, [key]: value }))
+  }
+  function numeric(key: string, label: string, min: number, max: number, required = true, fallback = '', step = 'any') {
+    return <label key={key}>{label}<input id={'value-' + key} type="number" min={min} max={max} step={step}
+      required={required} value={draft[key] ?? fallback} onChange={event => change(key, event.target.value)} /></label>
+  }
+  function source(key: string, label: string, required = true) {
+    return <label>{label}<input value={draft[key] ?? ''} onChange={event => change(key, event.target.value)}
+      required={required} maxLength={280} pattern=".*\S.*" /></label>
+  }
+  function focusBridge(key: BridgeKey) {
+    const input = form.current?.querySelector<HTMLInputElement>('#value-bridge_' + key)
+    const details = input?.closest('details')
+    if (details) details.open = true
+    input?.focus()
+  }
+  async function calculate(event: FormEvent) {
+    event.preventDefault()
+    if (pending) return
+    invalidate()
+    const controller = new AbortController()
+    current.current = controller
+    setPending(true)
+    const timer = window.setTimeout(() => controller.abort('timeout'), 80000)
+    const growth = method === 'growth'
+    const bridge = Object.fromEntries(labels.flatMap(([key]) => draft['bridge_' + key]?.trim()
+      ? [[key, Number(draft['bridge_' + key]) * (key === 'shares' ? 1 : 1e6)]] : []))
+    const body = {
+      projection: model, scenario,
+      wacc: { mode, source: draft.wacc_source, ...(mode === 'direct' ? { rate: Number(draft.rate) / 100 }
+        : Object.fromEntries(componentFields.filter(([key]) => !!draft[key]).map(([key, , , , divisor]) =>
+          [key, Number(draft[key]) / divisor]))) },
+      terminal: { method, value: Number(draft[method]) / (growth ? 100 : 1), source: draft.terminal_source },
+      grid: { wacc_steps: Number(draft.wacc_steps ?? 2), terminal_steps: Number(draft.terminal_steps ?? 2),
+        wacc_increment: Number(draft.wacc_increment ?? 1) / 100,
+        terminal_increment: Number(draft[growth ? 'growth_increment' : 'multiple_increment'] ?? (growth ? .5 : 1)) / (growth ? 100 : 1) },
+      bridge: Object.keys(bridge).length ? { ...bridge, ticker, anchor_end: model.anchor_end, currency: 'USD',
+        share_basis: 'period_end_common', source: draft.bridge_source } : null,
+    }
+    try {
+      const response = await fetch(apiUrl(companyPath(ticker, 'valuation')), { method: 'POST',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(Array.isArray(data?.detail)
+        ? data.detail.map((issue: { loc: string[]; msg: string }) => issue.loc.slice(1).join(' · ') + ' — ' + issue.msg).join(' ')
+        : data?.detail || 'The valuation service is unavailable. Try again.')
+      if (!data || !Array.isArray(data.sensitivity) || !data.wacc || !data.bridge) throw new Error('Incomplete valuation response. Try again.')
+      if (!controller.signal.aborted) setResult(data)
+    } catch (failure) {
+      if (controller.signal.reason === 'timeout') setError('Valuation timed out. Try again.')
+      else if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Unable to calculate. Try again.')
+    } finally {
+      window.clearTimeout(timer)
+      if (current.current === controller) setPending(false)
+    }
+  }
+  return <>
+    <Panel title="Valuation assumptions"><form ref={form} onSubmit={calculate}>
+      <div className="controls"><label>FCFF scenario <select value={scenario} onChange={e => { invalidate(); setScenario(e.target.value as Case) }}>
+        {['base', 'optimistic', 'pessimistic'].map(name => <option key={name} value={name}>{title(name)}</option>)}</select></label></div>
+      <fieldset><legend>Weighted average cost of capital</legend>
+        <div className="model-opening-fields"><label>WACC method<select value={mode} onChange={e => { invalidate(); setMode(e.target.value) }}>
+          <option value="direct">Direct analyst assumption</option><option value="components">Market-weighted components</option></select></label>
+          {mode === 'direct' ? numeric('rate', 'Assumed WACC (%)', .0000000001, 100)
+            : componentFields.map(([key, label, min, max]) => numeric(key, label, min, max, key !== 'preferred_cost' || Number(draft.preferred) > 0))}
+          {source('wacc_source', 'WACC assumption source')}</div>
+      </fieldset>
+      <fieldset><legend>Terminal value</legend><div className="model-opening-fields">
+        <label>Terminal methodology<select value={method} onChange={e => { invalidate(); setMethod(e.target.value as Method) }}>
+          {Object.entries(methods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        {method === 'growth' ? numeric(method, 'Terminal growth (%)', -99.9999999999, 99.9999999999)
+          : numeric(method, 'Exit multiple (×)', .0000000001, 100)}
+        {source('terminal_source', 'Terminal assumption source')}</div>
+      </fieldset>
+      <details><summary>Equity bridge inputs</summary>
+        <p>Enter values at {model.anchor_end} in USD millions. Include only cash and assets outside the FCFF forecast.
+          Enter each senior claim once, using its settlement or market value. Zero records an explicit assumption.</p>
+        <div className="model-opening-fields">{labels.map(([key, label]) => numeric('bridge_' + key,
+          label + (key === 'shares' ? ' (count)' : ' (USD millions)'), key === 'shares' ? 1 : 0,
+          key === 'shares' ? 1e15 : 1e9, false, '', key === 'shares' ? '1' : 'any'))}
+          {source('bridge_source', 'Bridge source and share basis', labels.some(([key]) => !!draft['bridge_' + key]))}</div>
+        <p className="note">Shares must represent common equity at the fiscal close on one economic basis. Document the share basis and the treatment of leases and nonoperating cash in the source.</p>
+      </details>
+      <details><summary>Sensitivity ranges and increments</summary><p>Choose the number of steps on each side of the selected assumptions.</p>
+        <div className="model-opening-fields">
+          {numeric('wacc_steps', 'WACC steps per side', 0, 5, true, '2', '1')}
+          {numeric('wacc_increment', 'WACC increment (percentage points)', .0001, 100, true, '1')}
+          {numeric('terminal_steps', 'Terminal steps per side', 0, 5, true, '2', '1')}
+          {method === 'growth' ? numeric('growth_increment', 'Growth increment (percentage points)', .0001, 100, true, '0.5')
+            : numeric('multiple_increment', 'Multiple increment (×)', .000001, 100, true, '1')}
+        </div></details>
+      <div className="model-actions"><button type="submit" aria-disabled={pending}>{error ? 'Retry valuation' : 'Calculate valuation'}</button>
+        <button type="button" onClick={() => { invalidate(); setDraft({}); setScenario('base'); setMode('direct'); setMethod('growth') }}>Reset valuation</button>
+        <span role="status">{pending ? 'Calculating valuation…' : ''}</span>
+      </div>{error && <Status error={error} />}
+    </form></Panel>
+    {result && <Results result={result} focusBridge={focusBridge} />}
+  </>
+}
+
+export default function Valuation({ ticker, model }: { ticker: string; model?: ModelInputs }) {
+  const ready = useApi<{ anchor_end: string; blocked: string | null; missing: string[]; mode: string }>(companyPath(ticker, 'projections'))
+  const compatible = model && ready.data?.anchor_end === model.anchor_end && !ready.data.blocked
+  return <div className="content-grid financial-modeling valuation-workspace">
+    <Panel title="Valuation readiness">
+      {!ready.data ? <Status {...ready} /> : <>
+        <p>{ticker} · Fiscal close {ready.data.anchor_end}{compatible ? ' · ' + model.horizon + '-year FCFF model' : ''}</p>
+        {ready.data.blocked ? <p>{ready.data.blocked}</p> : <p>{compatible ? 'Using the last calculated financial model. '
+          : 'Calculate the operating scenarios to supply projected FCFF. '}<a href="#modeling">{compatible ? 'Review financial model' : 'Open financial modeling'}</a></p>}
+        {!compatible && !ready.data.blocked && <details><summary>Financial model readiness</summary>
+          {ready.data.missing.length > 0 ? <><p>These inputs need review at the selected fiscal close.</p>
+            <ul>{ready.data.missing.map(gap => <li key={gap}>{title(gap)}</li>)}</ul></> : <p>Verified operating inputs are available.</p>}
+          <p>Enterprise value also requires a discount rate and terminal assumption. Common equity and per-share estimates require additional bridge evidence.</p>
+        </details>}
+        <p className="note">Estimates depend on the selected forecasts, capital costs and terminal assumptions.</p>
+      </>}
+    </Panel>
+    {compatible && <Calculator ticker={ticker} model={model} />}
+  </div>
+}

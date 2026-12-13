@@ -45,7 +45,7 @@ try {
   assert.deepEqual(startup.sort(), ['financials', 'forecast', 'insights', 'overview', 'validation']
     .map(resource => '/api/company/AAPL/' + resource))
   await page.getByRole('columnheader', { name: 'Forecasting model' }).waitFor()
-  assert.equal(await page.getByRole('navigation', { name: 'Research pages' }).getByRole('link').count(), 9)
+  assert.equal(await page.getByRole('navigation', { name: 'Research pages' }).getByRole('link').count(), 10)
   const overviewSections = await page.locator('.overview-content h2').allTextContents()
   assert.deepEqual(overviewSections, ['Financial summary', 'Historical financials', 'Financial performance commentary', 'Revenue forecast preview', 'Filing coverage and verification'])
   await page.getByLabel('Annual history').selectOption('3')
@@ -291,8 +291,65 @@ try {
       await page.getByRole('heading', { name: 'Scenario comparison' }).evaluate(element => element.scrollIntoView())
       await page.screenshot({ path: path.join(review, width + '-modeling-result.png'), animations: 'disabled' })
     }
+    await page.getByRole('link', { name: 'Open valuation' }).press('Enter')
+    const estimate = page.getByRole('button', { name: 'Calculate valuation' })
+    const waccField = page.getByLabel('Assumed WACC (%)')
+    await waccField.fill('10')
+    await page.getByLabel('WACC assumption source').fill('Synthetic browser WACC')
+    await page.getByLabel('Terminal growth (%)').fill('2')
+    await page.getByLabel('Terminal assumption source').fill('Synthetic browser growth')
+    const valuationRoute = '**/api/company/AAPL/valuation'
+    await page.route(valuationRoute, route => route.fulfill({ status: 503, json: { detail: 'Retry the same valuation.' } }))
+    await estimate.press('Enter')
+    await page.getByRole('alert').filter({ hasText: 'Retry the same valuation.' }).waitFor()
+    assert.equal(await waccField.inputValue(), '10')
+    await page.unroute(valuationRoute)
+    await page.getByRole('button', { name: 'Retry valuation' }).press('Enter')
+    await page.getByRole('heading', { name: 'Base valuation estimate' }).waitFor()
+    await page.getByRole('button', { name: 'Excess cash and equivalents', exact: true }).press('Enter')
+    const cash = page.getByLabel('Excess cash and equivalents (USD millions)')
+    assert(await cash.evaluate(input => input === document.activeElement && input.closest('details').open))
+    for (const key of ['cash', 'nonoperating_assets', 'debt', 'preferred', 'nci', 'other_claims', 'shares']) {
+      await page.locator('#value-bridge_' + key).fill(key === 'shares' ? '1000000' : '0')
+    }
+    await page.getByLabel('Bridge source and share basis').fill('Synthetic single common class at the fiscal close')
+    await estimate.press('Enter')
+    await page.getByRole('heading', { name: 'Enterprise value sensitivity' }).waitFor()
+    assert.equal(await page.locator('.sensitivity-table td').count(), 25)
+    assert.match(await page.locator('.grid-base').innerText(), /125.00.*Base/)
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Valuation results overflow at ' + width)
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export valuation JSON' }).click()])
+    assert.equal(download.suggestedFilename(), 'AAPL-base-valuation.json')
+    const valuationBytes = []
+    for await (const chunk of await download.createReadStream()) valuationBytes.push(chunk)
+    const output = JSON.parse(Buffer.concat(valuationBytes).toString('utf8'))
+    assert(Math.abs(output.per_share - 125) < 1e-8)
+    assert.equal(output.bridge.other_claims.value, 0)
+    assert.equal(output.sensitivity.length, 25)
+    assert.equal(output.model_provenance.drivers[0].growth.source, 'Synthetic browser rates')
+    if (review) {
+      await page.getByRole('heading', { name: 'Base valuation estimate' }).evaluate(el => el.scrollIntoView())
+      await page.screenshot({ path: path.join(review, width + '-valuation-result.png'), animations: 'disabled' })
+      await page.getByRole('heading', { name: 'Enterprise value sensitivity' }).evaluate(el => el.scrollIntoView())
+      await page.screenshot({ path: path.join(review, width + '-valuation-grid.png'), animations: 'disabled' })
+    }
+    if (width === 1440) {
+      await page.getByLabel('WACC method').selectOption('components')
+      for (const [key, value] of Object.entries({ risk_free: 4, premium: 5, beta: 1.2, debt_cost: 6, tax: 25,
+        equity: 750, debt: 200, preferred: 50, preferred_cost: 7.5 })) await page.locator('#value-' + key).fill(String(value))
+      await page.getByLabel('Terminal methodology').selectOption('ev_ebitda')
+      await page.getByLabel('Exit multiple (×)').fill('8')
+      await estimate.click()
+      await page.getByText(/CAPM equity cost 10.000%/).waitFor()
+      await page.getByLabel('FCFF scenario').selectOption('optimistic')
+      await estimate.click()
+      await page.getByRole('heading', { name: 'Optimistic valuation estimate' }).waitFor()
+      await page.getByRole('link', { name: 'Review financial model inputs' }).waitFor()
+    }
+    await page.getByRole('button', { name: 'Reset valuation' }).click()
+    assert.equal(await waccField.inputValue(), '')
+    await page.getByRole('link', { name: 'Review financial model', exact: true }).click()
     await page.getByRole('button', { name: 'Reset model' }).click()
-    await page.locator('.model-opening[open] summary').click()
     assert.equal(await page.getByLabel('Forecast years').inputValue(), '5')
     assert.equal(await exportModel.count(), 0)
   }
@@ -306,6 +363,7 @@ try {
     forecast: 'Annual revenue forecast',
     scenarios: 'Scenario assumptions',
     modeling: 'Financial modeling',
+    valuation: 'Valuation readiness',
     reports: 'Annual research report',
     quality: 'Fiscal periods and XBRL provenance',
   }
@@ -361,7 +419,7 @@ try {
     for (const [view, heading] of Object.entries(views)) {
       await nav(({ overview: 'Company overview', statements: 'Financial statements', ratios: 'Financial ratios',
         benchmark: 'Peer benchmarking', forecast: 'Revenue forecasting', scenarios: 'Scenario analysis', modeling: 'Financial modeling',
-        reports: 'Research reports', quality: 'Data quality' })[view]).click()
+        valuation: 'Valuation', reports: 'Research reports', quality: 'Data quality' })[view]).click()
       await page.getByRole('heading', { name: heading, exact: true }).first().waitFor()
       assert.equal(await page.locator('main [role=alert]').count(), 0, 'NVDA ' + view)
     }
@@ -383,7 +441,7 @@ try {
   console.log('Dynamic directory search, keyboard selection and ' +
     (process.env.CFI_BROWSER_DYNAMIC_DATA === '1' ? 'cached issuer watchlist and peer selection' : 'offline unavailable-data state') + ' passed.')
   assert.deepEqual(errors, [])
-  console.log('Browser smoke passed: nine views × five companies, all views at six widths, overview section order, annual history, common size, indexed peers, report print, downloads, keyboard search, watchlist, custom scenario, freshness, error and retry.')
+  console.log('Browser smoke passed: ten views × five companies, six widths, model and valuation inputs, sensitivity, exports, keyboard actions, error recovery and resets.')
   if (captures.length) console.log('Captured ' + captures.join(', '))
 } finally {
   await browser.close()

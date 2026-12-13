@@ -122,6 +122,7 @@ class ValuationResult(BoundedInput):
     anchor_end: str
     methodology_version: Literal["cfie-dcf-1"]
     projection_version: str
+    units: dict[str, str]
     scenario: ScenarioName
     projection_mode: Mode
     mode: Mode
@@ -216,10 +217,18 @@ def value_company(frame, company, inputs):
                 warnings.append("The schedule includes negative projected FCFF.")
             if equity is not None and equity < 0:
                 warnings.append("Senior claims exceed the value available to common equity. The signed residual is shown.")
-    share_reason = ("Enterprise valuation unavailable." if dcf is None else "Complete the equity bridge." if equity is None
-                    else "Supply compatible period-end common shares." if per_share is None else None)
+    share_reason = None
+    if not dcf:
+        share_reason = "Enterprise valuation unavailable."
+    elif equity is None:
+        share_reason = "Complete the equity bridge."
+    elif per_share is None:
+        share_reason = ("A reviewed economic basis across common share classes is required."
+                        if company.ticker in {"V", "META", "GOOG", "GOOGL"} else "Supply compatible period-end common shares.")
     return ValuationResult(ticker=company.ticker, anchor_end=model["anchor_end"], methodology_version="cfie-dcf-1",
                            projection_version=model["methodology_version"], scenario=inputs.scenario,
+                           units={"amounts": "USD", "per_share": "USD/share", "shares": "period-end share count",
+                                  "rates": "decimal fraction", "exit_multiple": "times final-year metric"},
                            projection_mode=case.get("mode", "unavailable"), mode="analyst-assisted" if dcf else "unavailable",
                            missing=missing, warnings=warnings, wacc=wacc, dcf=dcf, bridge=bridge, equity_value=equity,
                            per_share=per_share, equity_missing=equity_missing, per_share_reason=share_reason,

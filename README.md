@@ -26,6 +26,15 @@ The API resolves a ticker to a CIK, checks the local cache, and fetches SEC Comp
 - Revenue forecasts, actual-versus-predicted comparisons, and growth and margin scenarios.
 - Printable reports and an audit view for statement coverage and filing reconciliation.
 
+### v1.1 development milestones
+
+| Phase | Local development status | Verification |
+| --- | --- | --- |
+| 1B.1 | Filing reconciliation and issuer readiness screen | [Coverage audit](docs/PHASE-1B-COVERAGE-AUDIT.md) |
+| 2A | Three-scenario operating models with one to five years of unlevered FCFF | [Model verification](docs/PHASE-2A-VERIFICATION.md) |
+| 2A.2 | Warm API caching, responsive tables and recoverable model inputs | [Performance and UX verification](docs/PHASE-2A.2-VERIFICATION.md) |
+| 2B | Corporate DCF, market-weighted WACC, equity reconciliation and sensitivity in the tenth workspace | [Valuation verification](docs/PHASE-2B-VERIFICATION.md) |
+
 ## Financial methodology
 
 Annual consolidated US GAAP facts are selected in USD from SEC filings by tag, period, and filing date. Missing data is kept missing. Ratios guard against invalid denominators. Free cash flow is operating cash flow less cash capex, and can differ from an issuer’s published measure. See the [financial methodology](research/methodology.md).

@@ -24,8 +24,15 @@ type Readiness = {
   missing: string[]; blocked: string | null; mode: string; tax_notice: string;
 }
 type Draft = { revenue_method: 'manual' | 'statistical'; source: string; years: Record<string, string>[] }
+type SavedCase = { revenue_method: Draft['revenue_method']; source: string | null; years: Record<string, number | null>[] }
+type OpeningValue = { value: number; source: string } | null
+export type ModelInputs = Record<Scenario, SavedCase> & {
+  anchor_end: string; horizon: number; opening_revenue: OpeningValue; opening_working_capital: OpeningValue;
+}
+type ModelProps = { ticker: string; saved?: ModelInputs; onModel: (inputs?: ModelInputs) => void }
 type ApiIssue = { loc: (string | number)[]; msg: string; ctx?: { ge?: number; le?: number } }
 type Result = {
+  assumptions: ModelInputs;
   scenarios: Record<Scenario, {
     mode: string; rows: (Record<typeof outputs[number][0], number> & { year: number })[];
     missing: string[]; warnings: string[]; revenue_forecast: { model: string } | null;
@@ -76,11 +83,27 @@ const serialize = (value: Draft, horizon: number) => ({
   )),
 })
 
-function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
-  const [horizon, setHorizon] = useState(5)
+function ModelingForm({ ticker, state, saved, onModel }: ModelProps & { state: Readiness }) {
+  const [horizon, setHorizon] = useState(saved?.horizon ?? 5)
   const [active, setActive] = useState<Scenario>('base')
-  const [drafts, setDrafts] = useState(emptyDrafts)
-  const [opening, setOpening] = useState({ revenue: '', revenueSource: '', workingCapital: '', workingCapitalSource: '' })
+  const [drafts, setDrafts] = useState(() => {
+    const next = emptyDrafts()
+    if (saved) for (const name of scenarios) {
+      next[name].revenue_method = saved[name].revenue_method
+      next[name].source = saved[name].source ?? ''
+      saved[name].years.forEach((row, i) => {
+        next[name].years[i] = Object.fromEntries(Object.entries(row).flatMap(([key, value]) =>
+          value === null ? [] : [[key, String(Number((value * 100).toPrecision(15)))]]))
+      })
+    }
+    return next
+  })
+  const [opening, setOpening] = useState({
+    revenue: saved?.opening_revenue ? String(saved.opening_revenue.value / 1e6) : '',
+    revenueSource: saved?.opening_revenue?.source ?? '',
+    workingCapital: saved?.opening_working_capital ? String(saved.opening_working_capital.value / 1e6) : '',
+    workingCapitalSource: saved?.opening_working_capital?.source ?? '',
+  })
   const [result, setResult] = useState<Result>()
   const [error, setError] = useState('')
   const [issues, setIssues] = useState<Record<string, string>>({})
@@ -213,6 +236,7 @@ function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
         throw new Error('The financial service returned an incomplete response. Try again.')
       }
       setResult(payload as Result)
+      onModel((payload as Result).assumptions)
     } catch (failure) {
       if (controller.signal.reason === 'timeout') setError('The projection request timed out. Try again.')
       else if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Unable to calculate projections.')
@@ -261,7 +285,7 @@ function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
           </select></label>
           <button type="button" onClick={() => {
             clearResult(); setOpening({ revenue: '', revenueSource: '', workingCapital: '', workingCapitalSource: '' })
-            setDrafts(emptyDrafts()); setHorizon(5); setActive('base')
+            setDrafts(emptyDrafts()); setHorizon(5); setActive('base'); onModel()
           }}>Reset model</button>
         </div>
         <details className="model-opening">
@@ -314,6 +338,7 @@ function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
         <details><summary>Tax assumptions and limitations</summary><p className="note">{state.tax_notice}</p></details>
         <div className="model-actions">
           <button type="submit" aria-disabled={pending}>Calculate scenarios</button>
+          {result && <a className="button" href="#valuation">Open valuation</a>}
           {error && <Status error={error} />}
           <span role="status">{pending ? 'Calculating scenarios…' : result
             ? `${scenarios.filter(name => result.scenarios[name].rows.length).length} of ${scenarios.length} scenarios calculated.`
@@ -353,7 +378,7 @@ function ModelingForm({ ticker, state }: { ticker: string; state: Readiness }) {
   </>
 }
 
-export default function FinancialModeling({ ticker }: { ticker: string }) {
+export default function FinancialModeling({ ticker, saved, onModel }: ModelProps) {
   const status = useApi<Readiness>(companyPath(ticker, 'projections'))
   const state = status.data
   return <div className="content-grid financial-modeling">
@@ -370,6 +395,7 @@ export default function FinancialModeling({ ticker }: { ticker: string }) {
         </details>
       </>}
     </Panel>
-    {state && !state.blocked && <ModelingForm key={ticker + state.anchor_end} ticker={ticker} state={state} />}
+    {state && !state.blocked && <ModelingForm key={ticker + state.anchor_end} ticker={ticker} state={state}
+      saved={saved?.anchor_end === state.anchor_end ? saved : undefined} onModel={onModel} />}
   </div>
 }

@@ -2,12 +2,14 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { companyPath, DATE, useApi, useCompanySearch } from './api'
 import type { Company, Row } from './api'
+import type { ModelInputs } from './financial-modeling'
 import { Status } from './components'
 import { Benchmark, DataQuality, ForecastPage, Overview, RatioPage, ScenarioPage, Statements } from './research'
 import './styles.css'
 
 const Reports = lazy(() => import('./report'))
 const FinancialModeling = lazy(() => import('./financial-modeling'))
+const Valuation = lazy(() => import('./valuation'))
 
 const pages = {
   overview: { label: 'Company overview', short: 'Overview' },
@@ -17,6 +19,7 @@ const pages = {
   forecast: { label: 'Revenue forecasting', short: 'Forecast' },
   scenarios: { label: 'Scenario analysis', short: 'Scenarios' },
   modeling: { label: 'Financial modeling', short: 'Modeling' },
+  valuation: { label: 'Valuation', short: 'Valuation' },
   reports: { label: 'Research reports', short: 'Reports' },
   quality: { label: 'Data quality', short: 'Quality' },
 }
@@ -48,6 +51,8 @@ function App() {
     try { return localStorage.getItem('cfi-company') || 'AAPL' } catch { return 'AAPL' }
   })
   const [page, setPage] = useState(getPage)
+  const [lastModel, setLastModel] = useState<{ ticker: string; inputs: ModelInputs }>()
+  const saved = lastModel?.ticker === ticker ? lastModel.inputs : undefined
   const [watchlist, setWatchlist] = useState(initialWatchlist)
   const [known, setKnown] = useState(initialCompanyEntries)
   const [addedPeers, setAddedPeers] = useState<Company[]>([])
@@ -179,7 +184,9 @@ function App() {
       case 'ratios': return <RatioPage ticker={ticker} peers={peerOptions} />
       case 'forecast': return <ForecastPage ticker={ticker} />
       case 'scenarios': return <ScenarioPage ticker={ticker} />
-      case 'modeling': return <FinancialModeling ticker={ticker} />
+      case 'modeling': return <FinancialModeling ticker={ticker} saved={saved}
+        onModel={inputs => setLastModel(inputs ? { ticker, inputs } : undefined)} />
+      case 'valuation': return <Valuation key={ticker} ticker={ticker} model={saved} />
       case 'reports': return <Reports ticker={ticker} latest={overview.data} />
       case 'quality': return <DataQuality ticker={ticker} />
     }

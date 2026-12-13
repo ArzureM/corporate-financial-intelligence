@@ -15,7 +15,7 @@ from backend.company_directory import DEMO_NAMES, ROOT, TICKER, cache_dir, direc
 from src.benchmark_engine import BenchmarkEngine
 from src.financial_processor import UnsupportedFinancials
 from src.sec_client import SECClient
-from src.issuer import canonical_cik, verify_facts
+from src.issuer import canonical_cik
 from src.period_statements import PeriodStatements
 
 COMPANIES = DEMO_NAMES  # Names for the curated offline snapshots.
@@ -101,14 +101,13 @@ def process_facts(company, facts):
     source_cik = canonical_cik(facts.get("cik"))
     succession = SUCCESSIONS.get(company.cik)
     if source_cik == company.cik:
-        verify_facts(facts, company.cik)
-        return with_period_statements(BenchmarkEngine.process_company(company.ticker, facts), facts)
+        frame = BenchmarkEngine.process_company(company.ticker, facts, expected_cik=company.cik)
+        return with_period_statements(frame, facts)
     if not succession or source_cik != succession[0]:
         raise ValueError("Unexpected company facts for this issuer.")
 
     predecessor, effective, filing_url = succession
-    verify_facts(facts, predecessor)
-    frame = BenchmarkEngine.process_company(company.ticker, facts)
+    frame = BenchmarkEngine.process_company(company.ticker, facts, expected_cik=predecessor)
     frame = frame.loc[frame.index < pd.Timestamp(effective)].copy()
     if frame.empty:
         raise UnsupportedFinancials("No eligible predecessor annual statements were found.")

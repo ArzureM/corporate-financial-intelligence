@@ -110,6 +110,11 @@ def test_snapshot_requires_issuer_evidence(monkeypatch, tmp_path):
         annual_snapshot.load_statement_snapshot("AAPL", "Apple")
 
 
+def test_direct_benchmark_cannot_mislabel_a_curated_capture():
+    with pytest.raises(ValueError, match="unexpected company"):
+        data.BenchmarkEngine.process_company("aapl", facts(789019))
+
+
 def test_audit_capture_rechecks_identity(captures, monkeypatch):
     write_json(captures / "aapl_companyfacts.json", facts(789019))
     copyfile(sec_audit.ROOT / "data/apple_financials.csv", captures / "apple_financials.csv")

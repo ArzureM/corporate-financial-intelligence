@@ -19,11 +19,15 @@ class BenchmarkEngine:
     def analyze_company(self, ticker, cik):
 
         payload = self.client.get_company_facts(cik)
-        verify_facts(payload, cik)
-        return self.process_company(ticker, payload)
+        return self.process_company(ticker, payload, expected_cik=cik)
 
     @staticmethod
-    def process_company(ticker, data):
+    def process_company(ticker, data, *, expected_cik=None):
+        # Standalone uses of a curated symbol have a pinned issuer. API callers
+        # pass the issuer resolved from the current directory or succession map.
+        expected = expected_cik if expected_cik is not None else DEMO_CIKS.get(ticker.upper())
+        if expected is not None:
+            verify_facts(data, expected)
         processor = FinancialProcessor(data)
         financials = processor.build_financial_table()
 

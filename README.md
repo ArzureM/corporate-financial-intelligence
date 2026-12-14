@@ -4,9 +4,7 @@
 
 [Launch CFIE](https://cfie.vercel.app/)
 
-The application is publicly accessible.
-Initial loading may take longer due to
-free-tier backend hosting.
+This link refers to the earlier release. The v1.1 candidate and the verification results below are local. See the [development record](docs/DEVELOPMENT-STATUS.md).
 
 CFIE v1.0.0 is a local financial research workstation. It brings annual statements, filing provenance, peer comparisons, and revenue models into one interface. The bundled December 2026 SEC EDGAR directory contains **10,358 ticker records across 7,965 issuer CIKs**. Financial coverage depends on eligible annual filings and available tags. Five issuers have curated offline examples.
 
@@ -69,7 +67,9 @@ npm.cmd --prefix frontend run build
 npm.cmd --prefix frontend run test:browser
 ```
 
-The browser suite requires both local servers and Chrome. With NVDA already in the application’s disk cache, set `CFI_BROWSER_DYNAMIC_DATA=1` to exercise the dynamic watchlist and peer flows. The default browser suite expects NVDA to be searchable but unavailable offline. Set `CFI_BROWSER_CHANNEL=msedge` for Edge. To reproduce the archived extraction comparison, run `python -m src.sec_audit reconcile` in the virtual environment. The command uses the retained Apple and benchmark baseline CSVs.
+For all browser checks, first build with `VITE_API_BASE_URL` unset. Then run `python -m scripts.check_browser` using the project environment from the root. This starts a temporary loopback API and production preview, runs the precision checks and each browser suite against isolated snapshots, and shuts down both services. Run `python -m scripts.verify_financials` to compare the tracked reference matrices. The [verification workflow](.github/workflows/verify.yml) also runs these steps on a clean checkout.
+
+The single `test:browser` suite requires both local servers and Chrome. With NVDA already in the application’s disk cache, set `CFI_BROWSER_DYNAMIC_DATA=1` to exercise the dynamic watchlist and peer flows. The default browser suite expects NVDA to be searchable but unavailable offline. Set `CFI_BROWSER_CHANNEL=msedge` for Edge. To reproduce the archived extraction comparison, run `python -m src.sec_audit reconcile` in the virtual environment. The command uses the retained Apple and benchmark baseline CSVs.
 
 ## Deployment preparation
 
@@ -79,7 +79,7 @@ The repository includes a Vercel configuration for the React app and separate Re
 
 - [SEC Company Facts API](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) and linked company filings in the [filing reference](research/filing_reference.csv). The compact [Apple archive](research/apple_annual_facts.csv) supplies additional offline coverage.
 - Snapshot coverage varies by metric and fiscal period. Comparative columns can reflect revisions, so snapshot backtests are retrospective. Terminal holdouts can contain only one period.
-- Local development binds to loopback. The public-mode API is read-only and unauthenticated. See the deployment guide for the limits of public-mode CORS and throttling.
+- Local development binds to loopback. The public API provides unauthenticated GET resources and bounded stateless POST calculations for projections, valuation and custom scenarios. Avoid confidential inputs. [Request and privacy limits](DEPLOYMENT.md#calculation-requests-and-revisions). See the deployment guide for the limits of public-mode CORS and throttling.
 - Raw SEC captures, runtime caches, private environment files, generated reports, and development screenshots are local artifacts. The checked-in ticker directory is a reference snapshot from the official SEC mapping. The included screenshots show representative application views from a prior captured-data run.
 
 The December 2026 release audit independently checked a single annual filing for each of **11 issuers**, including ExxonMobil’s verified predecessor. Of 90 applicable metric slots, the engine extracted 86 comparable values. Seventy-seven matched direct filing lines and nine matched reconstructed filing values. Four were missing, and all 86 extracted values agreed with the references for this sample. Nine more slots were inapplicable. This audit is separate from the earlier 277 comparisons. Statement field coverage measures whether values are present, including derived fields. It does not measure independent financial accuracy. [Release comparison matrix](research/release-reconciliation.csv) · [Comparison methodology](research/methodology.md#december-2026-release-reconciliation)

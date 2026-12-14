@@ -3,7 +3,7 @@ import { currency } from './format'
 import type { FormEvent } from 'react'
 import { companyPath, DATE, reportPath, useApi, useCalculation, useCompanySearch } from './api'
 import type { Company, Forecast, Quality, Ratios, Row } from './api'
-import { DataTable, DownloadLink, money, number, Panel, percent, RefreshNotice, Status, valueFor } from './components'
+import { CoverageBasis, DataTable, DownloadLink, money, number, Panel, percent, RefreshNotice, Status, valueFor } from './components'
 import Chart from './chart-view'
 
 const headline = ['Revenue', 'Net Income', 'Operating Income', 'Free Cash Flow']
@@ -85,6 +85,7 @@ export function Overview({ ticker, data }: { ticker: string; data: Row }) {
       <h2 id="filing-coverage">Filing coverage and verification</h2>
       {quality.data ? <dl className="metrics">
         <div><dt>Statement field coverage</dt><dd>{percent(quality.data.completeness)}</dd></div>
+        <div><dt>Coverage basis</dt><dd><CoverageBasis quality={quality.data} /></dd></div>
         <div><dt>Accounting checks passed</dt><dd>{quality.data.accounting_checks_passed} / {quality.data.periods}</dd></div>
         <div><dt>Independent verification</dt><dd>{quality.data.has_archived_reconciliation ? <a href="#quality">Archived reconciliation</a> : "No independent reconciliation"}</dd></div>
         {quality.data.captured_reconciliation && <div><dt>Captured reconciliation</dt><dd>
@@ -143,7 +144,7 @@ export function Statements({ ticker }: { ticker: string }) {
     if (commonSize) return typeof value === 'number' && typeof base === 'number' && base > 0 ? 100 * value / base : null
     return value
   }
-  return <Panel className="statement-sheet" title={sectionLabels[section]} action={(annual ? result.data : periodic.data) && <DownloadLink href={annual ? reportPath(ticker, section, years) : periodPath + '&format=csv'} />}>
+  return <Panel className="statement-sheet" title={sectionLabels[section]} action={(annual ? rows.length : periods.length) > 0 && <DownloadLink href={annual ? reportPath(ticker, section, years) : periodPath + '&format=csv'} />}>
     <RefreshNotice result={annual ? result : periodic} label="Statements" />
     <div className="controls">
       {Object.entries(sectionLabels).map(([key, label]) => <button key={key} aria-pressed={key === section}
@@ -164,6 +165,9 @@ export function Statements({ ticker }: { ticker: string }) {
       </select></label>
       {annual && <a href="#quality">Filing provenance</a>}
     </div>
+    {(annual ? result.data : periodic.data) && <p className="note">{(annual ? rows.length : periods.length)
+      ? 'CSV includes unscaled USD amounts' + (modeling ? ' or shares' : '') + (annual ? ' and YoY percentages. Common size is display-only.' : ' with source evidence.')
+      : 'CSV unavailable because the selected period has no records.'}</p>}
     {!annual ? periods.length ? <>
       <p>{periodic.data?.source}{period === 'ttm' && section === 'balance' ? ' · Balances at each quarter end' : ''}</p>
       <DataTable rows={Object.keys(periods[0].cells).map(metric => ({ metric }))}
@@ -179,7 +183,7 @@ export function Statements({ ticker }: { ticker: string }) {
                 {definition && <p>{definition}</p>}<PeriodSource cell={cell} />
               </details>
             } }))]} />
-    </> : <Status {...periodic} empty={periodic.data?.notice ?? undefined} /> : result.data && shown.length ? <>
+    </> : <Status {...periodic} empty={periodic.data?.notice ?? undefined} /> : rows.length && shown.length ? <>
       <DataTable rows={shown.map(metric => Object.fromEntries([
         ['metric', metric], ...rows.map(row => [String(row[DATE]), metricValue(row, metric)]),
       ]))} columns={[{ key: 'metric', label: growth ? 'Metric · YoY %' : commonSize ? 'Metric · % of ' + denominator.toLowerCase() : 'Metric · USD ' + (millions ? 'millions' : 'billions') },
@@ -481,6 +485,7 @@ export function DataQuality({ ticker }: { ticker: string }) {
         <div><dt>Financial source</dt><dd>{data.source_mode === 'snapshot' ? data.source_origin : <a href={data.source_url}>{data.source_origin}</a>}</dd></div>
         <div><dt>Served from</dt><dd>{data.source}</dd></div>
         <div><dt>Statement field coverage</dt><dd>{percent(data.completeness)} over {data.periods} fiscal periods</dd></div>
+        <div><dt>Coverage basis</dt><dd><CoverageBasis quality={data} /></dd></div>
         <div><dt>Missing statement values</dt><dd>{data.missing_values}</dd></div>
         <div><dt>Accounting equation</dt><dd>{data.accounting_checks_passed} pass · {data.accounting_checks_failed} fail · {data.accounting_checks_unknown} unavailable</dd></div>
         <div><dt>Independent verification</dt><dd>{data.has_archived_reconciliation ? "Archived extraction only" : "No independent reconciliation"}</dd></div>

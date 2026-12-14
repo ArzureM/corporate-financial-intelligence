@@ -71,6 +71,8 @@ try {
   const frequency = page.getByLabel('Reporting period')
   await frequency.selectOption('quarter')
   await text('Quarterly filing contexts are unavailable for this source.')
+  await text('CSV unavailable because the selected period has no records.')
+  assert.equal(await page.getByRole('link', { name: 'CSV' }).count(), 0)
   const fixture = '**/period-statements?section=cash&period=ttm&limit=5'
   await page.route(fixture, route => route.fulfill({ headers: {
     'X-CFIE-Revision': route.request().headers()['x-cfie-revision'],
@@ -159,7 +161,7 @@ try {
   assert(await page.getByRole('heading', { name: 'Annual research report' }).isVisible())
   await page.emulateMedia({ media: 'screen' })
   const [report] = await Promise.all([
-    page.waitForEvent('download'), page.getByRole('link', { name: 'Download report' }).click(),
+    page.waitForEvent('download'), page.getByRole('link', { name: 'Download research summary CSV' }).click(),
   ])
   assert.equal(report.suggestedFilename(), 'AAPL-research.csv')
 

@@ -1,7 +1,7 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { exact } from './format'
 import { SourceContext, useSourceFetch } from './source'
-import { apiUrl, companyPath, SourceNotice, type Cell, type Result, type Row } from './api'
+import { apiUrl, companyPath, SourceNotice, type Cell, type Quality, type Result, type Row } from './api'
 
 export { money, number, percent, valueFor } from './format'
 
@@ -10,6 +10,13 @@ export function Panel({ title, children, action, className = '' }: { title: stri
     <header className="panel-header"><h2>{title}</h2>{action}</header>
     {children}
   </section>
+}
+
+export function CoverageBasis({ quality }: { quality: Quality }) {
+  const basis = quality.coverage_basis
+  if (!basis) return null
+  return <>{basis.present} of {basis.total} values present · {basis.fields_per_period} statement fields per year
+    {basis.includes_derived ? ', including derived values' : ''} · {basis.first_end} to {basis.last_end}</>
 }
 
 export function Status({ loading, error, retry, empty, loadingText = 'Loading financial data…' }: {

@@ -15,6 +15,7 @@ export type Freshness = {
   refresh_attempt_at: string | null; refresh_failure: string | null; expires_at: string | null
 }
 export type Quality = {
+  coverage_basis: { fields_per_period: number; total: number; present: number; includes_derived: boolean; first_end: string; last_end: string }
   freshness?: Freshness
   source_origin: string | null
   source_mode: string | null

@@ -324,6 +324,8 @@ def period_statements(ticker: str, guard: Guard, period: Literal["annual", "quar
     notice = None if rows else ("Modeling filing contexts are unavailable for this source."
                                 if definitions is not None else "Quarterly filing contexts are unavailable for this source.")
     if format == "csv":
+        if not rows:
+            raise HTTPException(404, notice, headers=revision_headers(frame))
         export = [
             {"Period": period, "Start": row["start"], DATE: row["end"], "Fiscal Quarter": row["quarter"],
              "Metric": metric, "Status": cell["status"], "Provenance": json.dumps(cell, ensure_ascii=True),
@@ -519,6 +521,9 @@ def validation(ticker: str, guard: Guard):
         "source_mode": frame.attrs.get("source_mode"), "fetched_at": frame.attrs.get("fetched_at"),
         "source_url": f"https://data.sec.gov/api/xbrl/companyfacts/CIK{facts_cik}.json",
         "completeness": (1 - missing / statements.size) * 100,
+        "coverage_basis": {"fields_per_period": len(METRICS), "total": int(statements.size),
+                           "present": int(statements.size) - missing, "includes_derived": True,
+                           "first_end": frame.index[0].date().isoformat(), "last_end": frame.index[-1].date().isoformat()},
         "missing_values": missing,
         "accounting_checks_passed": int(checks.eq(True).sum()),
         "accounting_checks_failed": int(checks.eq(False).sum()),

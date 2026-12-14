@@ -7,6 +7,13 @@ from src.benchmark_engine import BenchmarkEngine
 from src.validation_engine import ValidationEngine
 
 
+def coverage_summary(recent):
+    """Retain the historical CLI denominator, including identities and derived ratios."""
+    missing = int(recent.isna().sum().sum())
+    total = recent.size
+    return missing, (total - missing) / total * 100 if total else None
+
+
 def main():
     Path("reports").mkdir(exist_ok=True)
 
@@ -29,12 +36,9 @@ def main():
         failed = int(checks.eq(False).sum())
         unknown = int(checks.isna().sum())
 
-        missing = int(recent.isna().sum().sum())
-        total = recent.size
-
-        completeness = (
-            (total - missing) / total * 100
-        )
+        missing, completeness = coverage_summary(recent)
+        if completeness is None:
+            continue
 
         summaries.append({
             "Ticker": ticker,
@@ -50,7 +54,10 @@ def main():
         print("-" * 40)
 
         print(
-            f"Data completeness: {completeness:.2f}%"
+            f"All-column coverage {completeness:.2f}% "
+            f"({recent.size - missing}/{recent.size} values, {len(recent.columns)} columns including "
+            f"identifiers and derived ratios, {len(recent)} annual periods from "
+            f"{recent.index[0].date()} to {recent.index[-1].date()})."
         )
 
         print(f"Accounting checks passed: {passed}")

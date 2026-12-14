@@ -1,6 +1,6 @@
 import { companyPath, DATE, reportPath, useApi } from './api'
 import type { Forecast, Quality, Row } from './api'
-import { DownloadLink, money, percent, RefreshNotice, Status, valueFor } from './components'
+import { CoverageBasis, DownloadLink, money, percent, RefreshNotice, Status, valueFor } from './components'
 
 export default function Reports({ ticker, latest }: { ticker: string; latest: Row }) {
   const insights = useApi<Record<string, string>>(companyPath(ticker, 'insights'))
@@ -25,6 +25,7 @@ export default function Reports({ ticker, latest }: { ticker: string; latest: Ro
     typeof latest['Net Profit Margin (%)'] === 'number' && { label: 'Net profit margin', value: latest['Net Profit Margin (%)'] },
     typeof latest['Free Cash Flow Margin (%)'] === 'number' && { label: 'Free cash flow margin', value: latest['Free Cash Flow Margin (%)'] },
   ].filter(item => typeof item === 'object')
+  const missingEvidence = 'No eligible growth or margin observations for this fiscal year.'
   const strengths = observations.filter(item => Number(item.value) > 0)
   const weaknesses = observations.filter(item => Number(item.value) < 0)
   const sections = [
@@ -36,7 +37,7 @@ export default function Reports({ ticker, latest }: { ticker: string; latest: Ro
   return <article className="research-document">
     <header className="report-title">
       <div><p className="report-imprint">CFIE Research · {ticker}</p><h2>Annual research report</h2><p>{latest.Company ?? ticker} · Fiscal close {latest[DATE]}</p></div>
-      {ready && <div className="report-actions"><DownloadLink href={reportPath(ticker, 'research')}>Download report</DownloadLink><button onClick={() => window.print()}>Print / PDF</button></div>}
+      {ready && <div className="report-actions"><DownloadLink href={reportPath(ticker, 'research')}>Download research summary CSV</DownloadLink><button onClick={() => window.print()}>Print / PDF</button></div>}
     </header>
     <div className="report-body">
       <RefreshNotice result={insights} label="Commentary" />
@@ -59,10 +60,10 @@ export default function Reports({ ticker, latest }: { ticker: string; latest: Ro
       <section><h3>Forecast outlook</h3>{projection
         ? <p>The {projection.Model} model projects {money(projection['Forecast Revenue'])} in fiscal {projection['Fiscal Year']}. Historical one-year errors provide context for this projection. Calibrated prediction intervals are unavailable.</p>
         : <Status {...forecast} />}</section>
-      <section><h3>Financial strengths</h3><p>{strengths.length ? strengths.map(item => item.label + ' ' + percent(item.value)).join(' · ') : 'No positive observations among the reviewed growth and margin metrics.'}</p></section>
-      <section><h3>Potential weaknesses</h3><p>{weaknesses.length ? weaknesses.map(item => item.label + ' ' + percent(item.value)).join(' · ') : 'No negative observations among the reviewed growth and margin metrics.'}</p></section>
+      <section><h3>Financial strengths</h3><p>{!observations.length ? missingEvidence : strengths.length ? strengths.map(item => item.label + ' ' + percent(item.value)).join(' · ') : 'No positive observations among the reviewed growth and margin metrics.'}</p></section>
+      <section><h3>Potential weaknesses</h3><p>{!observations.length ? missingEvidence : weaknesses.length ? weaknesses.map(item => item.label + ' ' + percent(item.value)).join(' · ') : 'No negative observations among the reviewed growth and margin metrics.'}</p></section>
       <section><h3>Data quality and limitations</h3>
-        {quality.data ? <p>Statement field coverage is {percent(quality.data.completeness)} across {quality.data.periods} periods. {quality.data.accounting_checks_passed} periods passed the accounting equation check. Coverage measures observed fields. Annual figures may reflect later restatements.</p> : <Status {...quality} />}
+        {quality.data ? <p>Statement field coverage is {percent(quality.data.completeness)} across {quality.data.periods} periods. {quality.data.accounting_checks_passed} periods passed the accounting equation check. <CoverageBasis quality={quality.data} />. Annual figures may reflect later restatements.</p> : <Status {...quality} />}
       </section>
       <section><h3>Source references</h3><p>{latest.Source} · {latest['Fetched At'] ?? 'Retrieval time unavailable'}</p>
         <p>Latest source filing {latest['Last Filing Date'] ?? 'unknown'} · {latest.Freshness ?? 'Status unavailable'}

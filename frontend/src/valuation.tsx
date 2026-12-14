@@ -138,6 +138,9 @@ function Calculator({ model, ticker, shares, available, saved, onSave }: DraftPr
   }
   const [result, setResult] = useState<Result>()
   const [error, setError] = useState('')
+  const [retryable, setRetryable] = useState(false)
+  const [issues, setIssues] = useState<Record<string, string>>({})
+  const target = useRef<string | null>(null)
   const [pending, setPending] = useState(false)
   const current = useRef<AbortController | null>(null)
   const form = useRef<HTMLFormElement>(null)
@@ -147,28 +150,75 @@ function Calculator({ model, ticker, shares, available, saved, onSave }: DraftPr
     setPending(false)
     setResult(undefined)
     setError('')
+    setRetryable(false)
+    setIssues({})
   }
   function change(key: string, value: string) {
     edit({ draft: { ...draft, [key]: value } })
   }
+  function feedback(key: string) {
+    return {
+      id: 'value-' + key,
+      'aria-invalid': issues[key] ? true : undefined,
+      'aria-describedby': issues[key] ? 'value-' + key + '-error' : undefined,
+    }
+  }
+  function issue(key: string) {
+    return issues[key] && <span id={'value-' + key + '-error'} className="model-field-error">{issues[key]}</span>
+  }
   function numeric(key: string, label: string, min: number, max: number, required = true, fallback = '', step = 'any') {
-    return <label key={key}>{label}<input id={'value-' + key} type="number" min={min} max={max} step={step}
+    return <div key={key}><label>{label}<input {...feedback(key)} type="number" min={min} max={max} step={step}
       required={required} value={draft[key] ?? fallback} onChange={event => change(key, event.target.value)} /></label>
+      {issue(key)}</div>
   }
   function source(key: string, label: string, required = true) {
-    return <label>{label}<input value={draft[key] ?? ''} onChange={event => change(key, event.target.value)}
-      required={required} maxLength={280} pattern=".*\S.*" /></label>
+    return <div><label>{label}<input {...feedback(key)} value={draft[key] ?? ''} onChange={event => change(key, event.target.value)}
+      required={required} maxLength={280} pattern=".*\S.*" /></label>{issue(key)}</div>
+  }
+  function focusField(key: string) {
+    const field = document.getElementById('value-' + key)
+    if (!field || !form.current?.contains(field)) return
+    const details = field.closest('details')
+    if (details) details.open = true
+    field.focus({ preventScroll: true })
+    field.scrollIntoView({ block: 'center' })
   }
   function focusBridge(key: BridgeKey) {
-    const input = form.current?.querySelector<HTMLInputElement>('#value-bridge_' + key)
-    const details = input?.closest('details')
-    if (details) details.open = true
-    input?.focus()
+    focusField('bridge_' + key)
   }
+  function showIssues(fields: Record<string, string>) {
+    target.current = Object.keys(fields)[0]
+    setIssues(fields)
+  }
+  useEffect(() => {
+    if (!target.current) return
+    focusField(target.current)
+    target.current = null
+  }, [issues])
+
   async function calculate(event: FormEvent) {
     event.preventDefault()
     if (pending) return
     invalidate()
+    const invalid: Record<string, string> = {}
+    for (const input of form.current?.querySelectorAll<HTMLInputElement>('input') ?? []) {
+      const key = input.id.slice('value-'.length)
+      if (!input.validity.valid) invalid[key] = input.validationMessage
+      if (input.required && !input.value.trim()) invalid[key] = input.type === 'number'
+        ? 'Enter an amount or rate. Use zero only when intended.' : 'Describe the source of this assumption.'
+    }
+    if (mode === 'direct' && method === 'growth' && draft.rate && draft.growth &&
+        Number(draft.rate) - Number(draft.growth) < 1e-10) {
+      invalid.growth ??= 'Terminal growth must be below WACC.'
+      invalid.rate ??= 'WACC must exceed terminal growth.'
+    }
+    if (mode === 'components' && ['equity', 'debt', 'preferred'].every(key => draft[key] && Number(draft[key]) === 0)) {
+      invalid.equity = 'Total market capital must be greater than zero.'
+    }
+    if (Object.keys(invalid).length) {
+      showIssues(invalid)
+      return
+    }
     const controller = new AbortController()
     current.current = controller
     setPending(true)
@@ -192,12 +242,31 @@ function Calculator({ model, ticker, shares, available, saved, onSave }: DraftPr
       const response = await send(apiUrl(companyPath(ticker, 'valuation')), { method: 'POST',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal })
       const data = await response.json().catch(() => null)
-      if (!response.ok) throw new Error(Array.isArray(data?.detail)
-        ? data.detail.map((issue: { loc: string[]; msg: string }) => issue.loc.slice(1).join(' · ') + ' — ' + issue.msg).join(' ')
-        : data?.detail || 'The valuation service is unavailable. Try again.')
+      if (controller.signal.aborted) return
+      if (!response.ok && response.status < 500 && response.status !== 429 && response.status !== 408) {
+        if (Array.isArray(data?.detail)) {
+          const fields: Record<string, string> = {}
+          for (const issue of data.detail) {
+            const group = issue.loc[1]
+            const leaf = issue.loc.at(-1)
+            const key = group === 'bridge' ? 'bridge_' + leaf : leaf === 'source' ? group + '_source'
+              : group === 'terminal' ? method : leaf === 'terminal_increment'
+                ? (growth ? 'growth_increment' : 'multiple_increment') : leaf
+            if (form.current?.elements.namedItem('value-' + key)) fields[key] = issue.msg
+          }
+          if (Object.keys(fields).length) showIssues(fields)
+          else showIssues({ summary: data.detail[0]?.msg ?? 'Review the assumptions.' })
+        } else {
+          const message = typeof data?.detail === 'string' ? data.detail : 'Review the assumptions.'
+          showIssues({ [response.status === 422 && growth ? 'growth' : 'summary']: message })
+        }
+        return
+      }
+      if (!response.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'Valuation unavailable. Try again.')
       if (!data || !Array.isArray(data.sensitivity) || !data.wacc || !data.bridge) throw new Error('Incomplete valuation response. Try again.')
       if (!controller.signal.aborted) setResult(data)
     } catch (failure) {
+      if (!controller.signal.aborted || controller.signal.reason === 'timeout') setRetryable(true)
       if (controller.signal.reason === 'timeout') setError('Valuation timed out. Try again.')
       else if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Unable to calculate. Try again.')
     } finally {
@@ -206,7 +275,12 @@ function Calculator({ model, ticker, shares, available, saved, onSave }: DraftPr
     }
   }
   return <>
-    <Panel title="Valuation assumptions"><form ref={form} onSubmit={calculate}>
+    <Panel title="Valuation assumptions"><form ref={form} onSubmit={calculate} noValidate>
+      {Object.keys(issues).length > 0 && <div id="value-summary" className="model-gaps" role="alert" tabIndex={-1}>
+        <p>Review the highlighted assumptions.</p>
+        {Object.entries(issues).map(([key, message]) => key === 'summary' ? <p key={key}>{message}</p>
+          : <button type="button" key={key} className="model-jump" onClick={() => focusField(key)}>{title(key)} · {message}</button>)}
+      </div>}
       <div className="controls"><label>FCFF scenario <select value={scenario} onChange={e => { invalidate(); setScenario(e.target.value as Case) }}>
         {available.map(name => <option key={name} value={name}>{title(name)}</option>)}</select></label></div>
       <fieldset><legend>Weighted average cost of capital</legend>
@@ -240,7 +314,7 @@ function Calculator({ model, ticker, shares, available, saved, onSave }: DraftPr
           {method === 'growth' ? numeric('growth_increment', 'Growth increment (percentage points)', .0001, 100, true, '0.5')
             : numeric('multiple_increment', 'Multiple increment (×)', .000001, 100, true, '1')}
         </div></details>
-      <div className="model-actions"><button type="submit" aria-disabled={pending}>{error ? 'Retry valuation' : 'Calculate valuation'}</button>
+      <div className="model-actions"><button type="submit" aria-disabled={pending}>{retryable ? 'Retry valuation' : 'Calculate valuation'}</button>
         <button type="button" onClick={() => { invalidate(); setCases({}); setScenario(available[0]) }}>Reset valuation</button>
         <span role="status">{pending ? 'Calculating valuation…' : ''}</span>
       </div>{error && <Status error={error} />}

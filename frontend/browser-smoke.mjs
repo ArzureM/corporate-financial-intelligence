@@ -119,7 +119,7 @@ try {
 
   await nav('Peer benchmarking').click()
   await text('MSFT · Microsoft Corporation')
-  await page.getByLabel('Toggle metric sort').click()
+  await page.getByRole('button', { name: /Value · sorted descending/ }).click()
   await page.getByLabel('Fiscal comparison').selectOption('2025')
   await page.getByLabel('Rebase to 100').check()
   await page.getByRole('img', { name: /by Year · index/ }).waitFor()

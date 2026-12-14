@@ -221,7 +221,7 @@ function PeerComparison({ companies, selected, metric, dollars, comparePeriods =
     if (typeof y !== 'number') return -1
     return descending ? y - x : x - y
   })
-  return <Panel title="Peer comparison" className="peer-ledger" action={<button onClick={() => setDescending(!descending)} aria-label="Toggle metric sort">Value {descending ? '↓' : '↑'}</button>}>
+  return <Panel title="Peer comparison" className="peer-ledger" action={<button onClick={() => setDescending(!descending)} aria-label={'Value · sorted ' + (descending ? 'descending' : 'ascending') + '. Reverse order'}>Value {descending ? '↓' : '↑'}</button>}>
     <RefreshNotice result={result} label="Peer comparison" />
     {!selected.length ? <Status empty="Select at least one peer." /> : result.data ? <>
       {comparePeriods && <div className="controls">
@@ -292,8 +292,9 @@ function PeerPicker({ peers }: { peers: PeerOptions }) {
       return <label key={company.ticker}><input type="checkbox" checked={selected} disabled={!selected && full}
         onChange={() => peers.toggle(company)} /> {company.ticker}</label>
     })}
-    <form role="search" onSubmit={event => { event.preventDefault(); if (!full && options[0]) add(options[0]) }}>
-      <label>Add peer <input aria-label="Find a comparison company" value={query} maxLength={80}
+    <form className="peer-search" role="search" aria-label="Add peer" onSubmit={event => { event.preventDefault(); if (!full && options[0]) add(options[0]) }}>
+      <label>Add peer <input aria-label="Add peer · Find a comparison company" placeholder="Ticker or name" value={query} maxLength={80} disabled={full}
+        autoComplete="off" onKeyDown={event => { if (event.key === 'Escape') setQuery('') }}
         onChange={event => setQuery(event.target.value)} /></label>
     </form>
     {full ? <span className="muted">Up to {peers.limit} issuers. Remove a peer to add another.</span>

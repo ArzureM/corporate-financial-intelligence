@@ -6,7 +6,9 @@ import { LazyArea } from './lazy-boundary'
 
 const Plot = lazy(() => import('./chart'))
 const colors = ['#356da5', '#293c51', '#38745e', '#765998', '#a34b43']
-const linePatterns = [undefined, '6 4', '2 3', '8 3 2 3', '12 4']
+// Keep consecutive styles distinct through the workstation's largest peer group.
+const linePatterns = [undefined, '6 4', '2 3', '8 3 2 3', '12 4', '3 2 3 5', '1 3 6 3', '4 2',
+  '8 2 1 2 1 2', '1 2', '5 2 2 2', '10 2 4 2', '2 2 2 4', '5 5', '1 2 3 2', '8 5', '4 2 1 2 1 2']
 const exactNumber = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 17 })
 
 export type ChartProps = {
@@ -29,9 +31,9 @@ export default function Chart(props: ChartProps) {
   return <div className="chart">
     <div className="chart-key"><span className="chart-unit">{unit === 'index' ? 'Index · base 100' : unit}</span>
       {visible.length > 1 && visible.map(key => <span key={key}>
-        <svg width="19" height="8" aria-hidden="true">
+        <svg width="24" height="8" aria-hidden="true">
           {bars.includes(key) ? <rect x="0" y="1" width="19" height="6" fill={seriesColor(key)} opacity={0.75} />
-            : <line x1="0" x2="19" y1="4" y2="4" stroke={seriesColor(key)} strokeWidth="2" strokeDasharray={patternFor(key)} />}
+            : <line x1="0" x2="24" y1="4" y2="4" stroke={seriesColor(key)} strokeWidth="2" strokeDasharray={patternFor(key)} />}
         </svg>{key}</span>)}
       {lastObserved && <span className="chart-cutoff">Last observed FY {lastObserved}</span>}
     </div>

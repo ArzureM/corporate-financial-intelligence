@@ -10,6 +10,7 @@
   --muted: #526478;
   --border: #d5dce3;
   --accent: #175a9c;
+  --field-border: #65788b;
   --font: "Segoe UI", system-ui, -apple-system, sans-serif;
   color: var(--text);
   background: var(--surface);
@@ -26,13 +27,13 @@ button, select, input { font: inherit; }
 button, select, input[type="number"], .button {
   min-height: 32px;
   padding: 4px 9px;
-  border: 1px solid #bac6d2;
+  border: 1px solid var(--field-border);
   border-radius: 2px;
   background: #fff;
   color: var(--text);
 }
 button:hover, select:hover, .button:hover { border-color: var(--accent); background: #f0f5fa; }
-button[aria-pressed="true"] { color: #124b83; background: #eaf2fa; border-color: #89abcc; }
+button[aria-pressed="true"] { color: #124b83; background: #eaf2fa; border-color: var(--accent); }
 button[aria-disabled="true"], select:disabled { color: var(--muted); cursor: default; }
 .button { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; white-space: nowrap; }
 input[type="checkbox"] { accent-color: var(--accent); }
@@ -98,6 +99,10 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .practical-topbar .watchlist-menu button:hover, .practical-topbar .watchlist-menu button[aria-pressed="true"] { background: var(--secondary); color: var(--accent); }
 .practical-topbar .watchlist-menu span, .practical-topbar .watchlist-menu p { display: block; color: var(--muted); }
 .practical-topbar :focus-visible { outline: 2px solid #7ebaf5; outline-offset: 2px; }
+.practical-topbar .search-results button:focus-visible, .practical-topbar .watchlist-menu button:focus-visible {
+  outline-color: var(--accent);
+  outline-offset: -3px;
+}
 .practical-topbar .search form:focus-within { border-color: #7ebaf5; box-shadow: 0 0 0 1px #7ebaf5; }
 .practical-layout .workspace { max-width: 1320px; padding-inline: 24px; }
 .company-header {
@@ -159,6 +164,18 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; padding: 8px 0; }
 .controls label, .inline-control { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
 .controls input[type="number"] { width: 88px; }
+.peer-search, .peer-search label { min-width: 0; max-width: 100%; }
+.peer-search input {
+  width: min(13rem, 100%);
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--field-border);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text);
+}
+.peer-search input::placeholder { color: var(--muted); }
+.peer-search + [role="group"] button { min-height: 44px; overflow-wrap: anywhere; }
 .controls select { max-width: 100%; }
 .muted { color: var(--muted); font-size: 12px; }
 .note, .status { padding: 8px 0; color: var(--muted); font-size: 13px; }
@@ -285,7 +302,7 @@ tbody tr:hover, tbody tr:focus-within { background: #eaf2fb; }
 .financial-modeling .table-scroll input { width: 90px; scroll-margin-inline-start: 9rem; }
 .financial-modeling .controls label { flex-wrap: wrap; max-width: 100%; }
 .financial-modeling .controls input { max-width: 100%; }
-.financial-modeling input:not([type]) { min-height: 32px; padding: 4px 9px; border: 1px solid #bac6d2; border-radius: 2px; }
+.financial-modeling input:not([type]) { min-height: 32px; padding: 4px 9px; border: 1px solid var(--field-border); border-radius: 2px; }
 .model-readiness { margin-block: 8px; }
 .model-gaps { padding: 8px 10px; background: var(--secondary); }
 .model-gaps ul { display: flex; flex-wrap: wrap; gap: 0 14px; }

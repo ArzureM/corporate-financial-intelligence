@@ -2,6 +2,19 @@
 import pandas as pd
 
 
+def precise(value):
+    if 0 < abs(value) < .01:
+        return format(value, ".3g")
+    return format(value, ".2f")
+
+
+def dollars(value):
+    magnitude = abs(value)
+    divisor, suffix = next(((size, suffix) for size, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K"))
+                            if magnitude >= size), (1, ""))
+    return ("−" if value < 0 else "") + "$" + precise(magnitude / divisor) + suffix
+
+
 class InsightsEngine:
 
     def __init__(self, financials):
@@ -27,7 +40,7 @@ class InsightsEngine:
         else:
             assessment = "Revenue contraction"
 
-        return f"{assessment}: {growth:.2f}% YoY."
+        return f"{assessment}: {precise(growth)}% YoY."
 
     def analyze_profitability(self):
         margin = self.latest["Net Profit Margin (%)"]
@@ -35,7 +48,7 @@ class InsightsEngine:
         if pd.isna(margin):
             return "Insufficient profitability data."
 
-        insight = f"Net profit margin is {margin:.2f}%."
+        insight = f"Net profit margin is {precise(margin)}%."
 
         if self.previous is not None:
             previous_margin = self.previous[
@@ -53,7 +66,7 @@ class InsightsEngine:
 
                 insight += (
                     f" Margin {direction} by "
-                    f"{abs(change):.2f} percentage points."
+                    f"{precise(abs(change))} percentage points."
                 )
 
         return insight
@@ -71,7 +84,7 @@ class InsightsEngine:
         else:
             assessment = "Current liabilities exceed current assets"
 
-        return f"{assessment}. Current ratio: {ratio:.2f}x."
+        return f"{assessment}. Current ratio: {precise(ratio)}x."
 
     def analyze_leverage(self):
         ratio = self.latest["Liabilities to Equity"]
@@ -82,7 +95,7 @@ class InsightsEngine:
         if pd.isna(ratio):
             return "Insufficient leverage data."
 
-        insight = f"Liabilities-to-equity ratio: {ratio:.2f}x."
+        insight = f"Liabilities-to-equity ratio: {precise(ratio)}x."
 
         if self.previous is not None:
             previous_ratio = self.previous[
@@ -109,8 +122,8 @@ class InsightsEngine:
             return "Insufficient free cash flow data."
 
         insight = (
-            f"Free cash flow: ${fcf / 1e9:.2f}B. "
-            f"Free cash flow margin: {margin:.2f}%."
+            f"Free cash flow: {dollars(fcf)}. "
+            f"Free cash flow margin: {precise(margin)}%."
         )
 
         if fcf < 0:
@@ -126,9 +139,9 @@ class InsightsEngine:
             return "Insufficient asset efficiency data."
 
         return (
-            f"Return on assets: {roa:.2f}%. "
+            f"Return on assets: {precise(roa)}%. "
             f"Each dollar of average assets generated "
-            f"${turnover:.2f} in annual revenue."
+            f"{dollars(turnover)} in annual revenue."
         )
 
     def generate_insights(self):

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiUrl, companyPath, useApi } from './api'
+import { axisDigits, currency, distinctDigits, exact } from './format'
 import { useSourceFetch } from './source'
 import { DataTable, ExportButton, number, Panel, RefreshNotice, ScrollTable, Status } from './components'
 import type { ModelDraft, ModelInputs } from './financial-modeling'
@@ -34,7 +35,7 @@ type Result = {
     pv_fcff: number; terminal_value: number; pv_terminal: number; enterprise_value: number; terminal_share: number | null } | null;
   sensitivity: SensitivityCell[];
 }
-const usd = (n: number | null) => n === null ? 'Unavailable' : '$' + number(n / 1e6, 2)
+const usd = (n: number | null) => n === null ? 'Unavailable' : currency(n, 'M', 2, false)
 const pct = (n: number | null) => n === null ? 'Unavailable' : number(n * 100, 3) + '%'
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_', ' ')
 const labels = Object.entries(bridgeFields) as [BridgeKey, string][]
@@ -42,16 +43,20 @@ const labels = Object.entries(bridgeFields) as [BridgeKey, string][]
 function GridTable({ cells, method }: { cells: SensitivityCell[]; method: Method }) {
   const rates = [...new Set(cells.map(cell => cell.wacc))]
   const groups = rates.map(rate => cells.filter(cell => cell.wacc === rate))
+  const rateDigits = axisDigits(rates.map(rate => rate * 100), 3)
+  const growth = method === 'growth'
+  const columnDigits = axisDigits(groups[0].map(cell => cell.terminal_input * (growth ? 100 : 1)), growth ? 3 : 2)
+  const amountDigits = distinctDigits(cells.flatMap(item => item.enterprise_value == null ? [] : [item.enterprise_value / 1e6]))
   const base = cells.find(cell => cell.base)?.enterprise_value
   return <Panel title="Enterprise value sensitivity">
     <p>USD millions by WACC and {method === 'growth' ? 'terminal growth' : 'exit multiple'}. Each cell is a separate assumption set.</p>
     <ScrollTable label="Enterprise value sensitivity"><table className="sensitivity-table">
       <thead><tr><th scope="col">WACC</th>{groups[0].map(cell =>
-        <th scope="col" key={cell.terminal_input}>{method === 'growth' ? pct(cell.terminal_input) : number(cell.terminal_input) + '×'}</th>)}</tr></thead>
-      <tbody>{groups.map(row => <tr key={row[0].wacc}><th scope="row">{pct(row[0].wacc)}</th>
-        {row.map(cell => <td key={cell.terminal_input} className={cell.base ? 'grid-base'
+        <th scope="col" key={cell.terminal_input}>{number(cell.terminal_input * (growth ? 100 : 1), columnDigits) + (growth ? '%' : '×')}</th>)}</tr></thead>
+      <tbody>{groups.map(row => <tr key={row[0].wacc}><th scope="row">{number(row[0].wacc * 100, rateDigits)}%</th>
+        {row.map(cell => <td key={cell.terminal_input} title={cell.enterprise_value === null ? undefined : 'USD ' + exact(cell.enterprise_value)} className={cell.base ? 'grid-base'
           : cell.enterprise_value === null || base == null ? '' : cell.enterprise_value > base ? 'grid-higher' : 'grid-lower'}>
-          {cell.reason ? <details><summary>Unavailable</summary>{cell.reason}</details> : usd(cell.enterprise_value)}
+          {cell.reason ? <details><summary>Unavailable</summary>{cell.reason}</details> : currency(cell.enterprise_value, 'M', amountDigits, false)}
           {cell.base && <strong> · Base</strong>}
         </td>)}</tr>)}</tbody>
     </table></ScrollTable>
@@ -72,7 +77,7 @@ function Results({ result, focusBridge }: { result: Result; focusBridge: (key: B
       {dcf && <dl className="valuation-totals">
         <div><dt>Enterprise value · USD millions</dt><dd>{usd(dcf.enterprise_value)}</dd></div>
         <div><dt>Common equity · USD millions</dt><dd>{usd(result.equity_value)}</dd></div>
-        <div><dt>Implied value · USD per share</dt><dd>{result.per_share == null ? 'Unavailable' : '$' + number(result.per_share)}</dd></div>
+        <div><dt>Implied value · USD per share</dt><dd>{result.per_share == null ? 'Unavailable' : currency(result.per_share, '')}</dd></div>
       </dl>}
       {result.warnings.map(message => <p className="note" key={message}>{message}</p>)}
       {result.per_share_reason && <p>{result.per_share_reason}</p>}

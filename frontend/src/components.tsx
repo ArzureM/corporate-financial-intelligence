@@ -1,14 +1,9 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { exact } from './format'
 import { SourceContext, useSourceFetch } from './source'
 import { apiUrl, companyPath, SourceNotice, type Cell, type Result, type Row } from './api'
 
-export const number = (value: Cell, digits = 2) => typeof value === 'number' ? value.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits }) : 'N/A'
-export const money = (value: Cell) => typeof value === 'number' ? (value < 0 ? '−' : '') + '$' + number(Math.abs(value) / 1e9) + 'B' : 'N/A'
-export const percent = (value: Cell) => typeof value === 'number' ? number(value) + '%' : 'N/A'
-export const valueFor = (value: Cell, metric: string, dollars: boolean) => {
-  if (metric.includes('(%)')) return percent(value)
-  return dollars ? money(value) : typeof value === 'number' ? number(value) + '×' : 'N/A'
-}
+export { money, number, percent, valueFor } from './format'
 
 export function Panel({ title, children, action, className = '' }: { title: string; children: ReactNode; action?: ReactNode; className?: string }) {
   return <section className={'panel ' + className}>
@@ -142,7 +137,9 @@ export function DataTable({ columns, rows, label = 'Financial data' }: {
     <table><thead><tr>{columns.map(column => <th key={column.key} scope="col">{column.label || column.key}</th>)}</tr></thead>
       <tbody>{rows.map((row, index) => <tr key={index}>{columns.map((column, cell) => {
         const content = column.render ? column.render(row[column.key], row) : row[column.key] ?? 'N/A'
-        return cell === 0 ? <th scope="row" key={column.key}>{content}</th> : <td key={column.key}>{content}</td>
+        const raw = row[column.key]
+        const title = typeof raw === 'number' && column.render ? 'Unscaled value ' + exact(raw) : undefined
+        return cell === 0 ? <th scope="row" key={column.key}>{content}</th> : <td key={column.key} title={title}>{content}</td>
       })}</tr>)}</tbody>
     </table>
   </ScrollTable>

@@ -286,7 +286,7 @@ try {
     await page.getByText('Analyst-assisted · Analyst annual growth where supplied', { exact: true }).waitFor()
     await page.getByRole('status').filter({ hasText: '1 of 3 scenarios calculated.' }).waitFor()
     const projectionChart = page.getByRole('img', { name: /Base by Year/ })
-    const labels = projectionChart.locator('text').filter({ hasText: /B$/ })
+    const labels = projectionChart.locator('text').filter({ hasText: /M$/ })
     await labels.nth(1).waitFor()
     const ticks = await labels.allTextContents()
     assert(new Set(ticks).size > 1, 'Small FCFF amounts must have distinct axis labels: ' + ticks.join(', '))

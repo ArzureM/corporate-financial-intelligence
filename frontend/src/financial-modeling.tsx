@@ -1,6 +1,7 @@
 import { lazy, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiUrl, companyPath, useApi } from './api'
+import { currency, scaleFor } from './format'
 import { useSourceFetch } from './source'
 import { DataTable, ExportButton, money, Panel, RefreshNotice, ScrollTable, Status } from './components'
 
@@ -261,6 +262,8 @@ function ModelingForm({ ticker, state, saved, onModel }: ModelProps & { state: R
     if (openingField) return !opening[openingField[0]].trim()
     return !drivers.some(([key]) => key === gap) || !!resolveGap(gap)
   })
+  const scale = scaleFor(scenarios.map(name => result?.scenarios[name].rows.at(-1)?.fcff))
+  const scheduleScale = scaleFor(selected?.rows.flatMap(row => outputs.map(([key]) => row[key])) ?? [])
   const chart = Array.from({ length: horizon }, (_, index) => ({
     Year: String(Number(state.anchor_end.slice(0, 4)) + index + 1),
     ...Object.fromEntries(scenarios.map(name => [label(name), result?.scenarios[name]?.rows[index]?.fcff ?? null])),
@@ -352,7 +355,7 @@ function ModelingForm({ ticker, state, saved, onModel }: ModelProps & { state: R
         name: label(name), mode: result.scenarios[name].mode,
         final: result.scenarios[name].rows.at(-1)?.fcff ?? null,
       }))} columns={[{ key: 'name', label: 'Scenario' }, { key: 'mode', label: 'Input mode' },
-        { key: 'final', label: 'Final year FCFF', render: money }]} />
+        { key: 'final', label: 'Final year FCFF', render: value => currency(value, scale) }]} />
       {chart.some(row => Object.values(row).slice(1).some(value => value !== null)) && <Chart data={chart} keys={scenarios.map(label)} x="Year" />}
     </Panel>}
     {selected && <Panel title={label(active) + ' projected operating financials'}>
@@ -365,7 +368,7 @@ function ModelingForm({ ticker, state, saved, onModel }: ModelProps & { state: R
       })}</ul>}
       {selected.warnings.map(warning => <p key={warning}>{warning}</p>)}
       <DataTable rows={selected.rows} columns={[{ key: 'year', label: 'Fiscal year' },
-        ...outputs.map(([key, name]) => ({ key, label: name, render: money }))]} />
+        ...outputs.map(([key, name]) => ({ key, label: name, render: (value: number | string | null | undefined) => currency(value, scheduleScale) }))]} />
       <details><summary>Input provenance and formulas</summary>
         <DataTable rows={[
           ...Object.entries(selected.opening).map(([name, item]) => ({ year: 'Opening', name: fieldName(name), kind: describeInput(item), source: item?.source })),

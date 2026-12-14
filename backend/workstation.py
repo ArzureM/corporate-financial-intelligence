@@ -177,9 +177,10 @@ class CustomScenario(BoundedInput):
 
 
 def records(frame):
-    return json.loads(frame.replace([np.inf, -np.inf], np.nan).to_json(
-        orient="records", date_format="iso", double_precision=15,
-    ))
+    # pandas.to_json caps precision at 15 decimal places. Preserve the same
+    # round-trip float as CSV, including very small financial ratios.
+    values = pd.DataFrame(frame, copy=False).replace([np.inf, -np.inf], np.nan)
+    return values.astype(object).where(values.notna(), None).to_dict(orient="records")
 
 
 def dated(frame):

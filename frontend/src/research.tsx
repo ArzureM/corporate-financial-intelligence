@@ -1,4 +1,5 @@
 import { lazy, useState } from 'react'
+import { currency } from './format'
 import type { FormEvent } from 'react'
 import { companyPath, DATE, reportPath, useApi, useCalculation, useCompanySearch } from './api'
 import type { Company, Forecast, Quality, Ratios, Row } from './api'
@@ -173,7 +174,7 @@ export function Statements({ ticker }: { ticker: string }) {
               const cell = row.cells[String(metric.metric)]
               const value = cell.unit === 'shares' && cell.value !== null ? cell.value.toLocaleString('en-US') + ' shares'
                 : typeof cell.value === 'number' && millions
-                  ? (cell.value / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 }) : money(cell.value)
+                  ? number(cell.value / 1e6).replace(/\.00$/, '') : currency(cell.value, 'B')
               const definition = periodic.data?.definitions?.[String(metric.metric)]
               return <details><summary>{value} · {cell.status}</summary>
                 {definition && <p>{definition}</p>}<PeriodSource cell={cell} />
@@ -184,8 +185,8 @@ export function Statements({ ticker }: { ticker: string }) {
         ['metric', metric], ...rows.map(row => [String(row[DATE]), metricValue(row, metric)]),
       ]))} columns={[{ key: 'metric', label: growth ? 'Metric · YoY %' : commonSize ? 'Metric · % of ' + denominator.toLowerCase() : 'Metric · USD ' + (millions ? 'millions' : 'billions') },
         ...rows.map(row => ({ key: String(row[DATE]), render: growth || commonSize ? percent : millions
-          ? (value: Row[string]) => typeof value === 'number' ? (value / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—'
-          : money }))]} />
+          ? (value: Row[string]) => typeof value === 'number' ? number(value / 1e6).replace(/\.00$/, '') : 'N/A'
+          : (value: Row[string]) => currency(value, 'B') }))]} />
       <div className="controls"><label>Historical trend <select value={trend} onChange={event => setTrend(event.target.value)}><option value="">Select a line item</option>{shown.map(metric => <option key={metric}>{metric}</option>)}</select></label></div>
       {trend && shown.includes(trend) && <Chart data={toYears([...rows].reverse().map(row => ({ ...row, [trend]: metricValue(row, trend) })))} keys={[trend]} x="Year" unit={growth || commonSize ? '%' : millions ? 'USD M' : 'USD B'} />}
       <details><summary>Statement methodology</summary><p>YoY growth requires consecutive annual periods and a positive prior value. Common-size values use revenue or total assets for the same fiscal period. The source currency is USD. CSV exports retain source amounts.</p></details>
@@ -336,7 +337,7 @@ export function ForecastPage({ ticker }: { ticker: string }) {
   return <div className="stack">
     <RefreshNotice result={history} label="Annual history" />
     <RefreshNotice result={result} label="Forecast" />
-    <Panel title="Annual revenue forecast" action={<span className="muted">USD billions</span>}>
+    <Panel title="Annual revenue forecast" action={<span className="muted">USD</span>}>
       <div className="controls">
         <label>Model <select aria-label="Model" value={model} onChange={event => setModel(event.target.value)}>
           <option value="">Automatic selection</option>{['Linear Regression', 'CAGR', 'Average Growth', 'Naive'].map(name => <option key={name}>{name}</option>)}

@@ -34,7 +34,7 @@ const getPage = (): Page => {
 function initialWatchlist(): string[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem('cfi-watchlist') ?? '["AAPL","MSFT","GOOGL","AMZN","META"]')
-    if (Array.isArray(value)) return value.filter((ticker): ticker is string => typeof ticker === 'string')
+    if (Array.isArray(value)) return [...new Set(value.filter((ticker): ticker is string => typeof ticker === 'string'))]
   } catch { /* Use the default watchlist when storage is unavailable. */ }
   return ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'META']
 }
@@ -119,9 +119,19 @@ function App() {
   const peerLimit = directory.data?.max_peers ?? 8
   const peers = [...(companies.data ?? []), ...addedPeers]
   const selectedPeers = peers.filter(entry => !excludedPeers.includes(entry.ticker)).slice(0, peerLimit)
-  const issuer = (symbol: string) => (symbol === company?.ticker ? company : undefined)
-    ?? [...known, ...(companies.data ?? [])].find(entry => entry.ticker === symbol)
-  const watched = watchlist.some(symbol => symbol === ticker || (company && issuer(symbol)?.cik === company.cik))
+  const aliases = new Set([ticker, ...String(overview.data?.['Issuer Listings'] ?? '').split(',').filter(Boolean)])
+  const issuer = (symbol: string) => (aliases.has(symbol) ? company : undefined)
+    ?? companies.data?.find(entry => entry.ticker === symbol) ?? known.find(entry => entry.ticker === symbol)
+  const matches = watchlist.filter(symbol => aliases.has(symbol))
+  const watched = matches.length > 0
+  // Merge only directory-confirmed matches. A saved name or CIK can predate a ticker change.
+  if (matches.length > 1) {
+    const keep = matches.includes(ticker) ? ticker : matches[0]
+    setWatchlist(watchlist.filter(symbol => !aliases.has(symbol) || symbol === keep))
+  }
+  useEffect(() => {
+    try { localStorage.setItem('cfi-watchlist', JSON.stringify(watchlist)) } catch { /* In-session only. */ }
+  }, [watchlist])
   const peerOptions = { companies: peers, selected: selectedPeers, limit: peerLimit, add: addPeer, toggle: togglePeer }
   useEffect(() => {
     const update = () => {
@@ -175,14 +185,13 @@ function App() {
 
   function toggleWatch() {
     const next = watched
-      ? watchlist.filter(item => item !== ticker && (!company || issuer(item)?.cik !== company.cik))
+      ? watchlist.filter(item => !aliases.has(item))
       : [...watchlist, ticker]
     const details = (company ? [...known.filter(entry => entry.ticker !== company.ticker), company] : known)
       .filter(entry => next.includes(entry.ticker))
     setKnown(details)
     try { localStorage.setItem('cfi-company-entries', JSON.stringify(details)) } catch { /* In-session metadata remains available. */ }
     setWatchlist(next)
-    try { localStorage.setItem('cfi-watchlist', JSON.stringify(next)) } catch { /* Keep the in-session watchlist. */ }
   }
 
   function content() {
@@ -249,7 +258,7 @@ function App() {
       }}>
         <summary>Watchlist</summary>
         <div className="watchlist-menu">
-          {watchlist.map(item => <button key={item} aria-pressed={item === ticker} onClick={event => {
+          {watchlist.map(item => <button key={item} aria-pressed={aliases.has(item)} onClick={event => {
             select(item)
             const menu = event.currentTarget.closest('details')
             if (menu) {

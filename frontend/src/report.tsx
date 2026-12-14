@@ -9,8 +9,15 @@ export default function Reports({ ticker, latest }: { ticker: string; latest: Ro
   const peers = useApi<Row[]>('/api/benchmark?years=10')
   const ready = [quality, insights, forecast, peers].every(item => !item.loading && !item.error)
   const year = String(latest[DATE]).slice(0, 4)
-  const comparables = (peers.data ?? []).filter(row => String(row[DATE]).slice(0, 4) === year && typeof row.Revenue === 'number')
-  const rank = typeof latest.Revenue === 'number' && comparables.some(row => row.Ticker === ticker)
+  const universe = [...new Set((peers.data ?? []).map(row => row.Ticker))].join(', ')
+  const byIssuer = new Map<string, Row>()
+  for (const row of peers.data ?? []) {
+    if (!row.CIK || String(row[DATE]).slice(0, 4) !== year || typeof row.Revenue !== 'number') continue
+    const cik = String(row.CIK)
+    if (String(row[DATE]) > String(byIssuer.get(cik)?.[DATE] ?? '')) byIssuer.set(cik, row)
+  }
+  const comparables = [...byIssuer.values()]
+  const rank = typeof latest.Revenue === 'number' && byIssuer.has(String(latest.CIK))
     ? 1 + comparables.filter(row => Number(row.Revenue) > Number(latest.Revenue)).length : null
   const projection = forecast.data?.forecasts.at(-1)
   const observations = [
@@ -44,7 +51,10 @@ export default function Reports({ ticker, latest }: { ticker: string; latest: Ro
       </dl></section>
       {insights.data ? sections.map(([title, copy]) => <section key={title}><h3>{title}</h3><p>{copy || 'No eligible annual comparisons.'}</p></section>) : <Status {...insights} />}
       <section><h3>Competitive positioning</h3>
-        {peers.data ? <p>{rank === null ? 'Comparable revenue is unavailable.' : `Revenue ranks ${rank} of ${comparables.length} tracked companies with values for fiscal closing year ${year}. Fiscal closing dates and business mixes differ.`}</p> : <Status {...peers} />}
+        {peers.data ? <>
+          <p>Default benchmark for fiscal closing year {year} · {universe || 'No issuers'}. Peer selections elsewhere do not change this report.</p>
+          <p>{rank === null ? 'Comparable revenue is unavailable.' : `Revenue ranks ${rank} of ${comparables.length} issuers with values. Fiscal closing dates and business mixes differ.`}</p>
+        </> : <Status {...peers} />}
       </section>
       <section><h3>Forecast outlook</h3>{projection
         ? <p>The {projection.Model} model projects {money(projection['Forecast Revenue'])} in fiscal {projection['Fiscal Year']}. Historical one-year errors provide context for this projection. Calibrated prediction intervals are unavailable.</p>

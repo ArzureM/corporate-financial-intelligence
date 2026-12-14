@@ -20,6 +20,7 @@ from backend.public_api import PublicAdmission, cors_origins, projection_body_li
 from backend.projection import BoundedInput, ProjectionRequest, Whole, readiness, run_model
 from backend.valuation import ValuationRequest, ValuationResult, value_company
 from src.sec_client import SECClient
+from src.issuer import DEMO_CIKS
 from src.benchmark_engine import BenchmarkEngine
 from src.financial_processor import FinancialProcessor
 from src.forecast_engine import ForecastEngine
@@ -274,9 +275,13 @@ def company_identity(ticker: str):
 def overview(ticker: str, guard: Guard):
     frame = guard.load(ticker)
     company = verified_company(frame, resolve(ticker))
+    # Only the current issuer's confirmed aliases. Never infer security equivalence from this list.
+    listings = sorted(symbol for symbol, entry in directory.get().items()
+                      if entry.cik == company.cik and DEMO_CIKS.get(symbol, entry.cik) == company.cik)
     source = {**freshness_columns(frame), "Source": frame.attrs.get("source"), "Source Origin": frame.attrs.get("source_origin"),
               "Source Mode": frame.attrs.get("source_mode"), "Fetched At": frame.attrs.get("fetched_at"),
-              "CIK": frame.attrs.get("cik"), "Industry Profile": frame.attrs.get("industry_profile", "general")}
+              "CIK": frame.attrs.get("cik"), "Issuer Listings": ",".join(listings),
+              "Industry Profile": frame.attrs.get("industry_profile", "general")}
 
     def payload():
         growth = statements_frame(frame, None, 1).filter(like=" YoY (%)")

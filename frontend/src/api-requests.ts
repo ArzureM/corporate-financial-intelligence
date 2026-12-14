@@ -1,4 +1,5 @@
-import { sourceFetch } from './source'
+import { revisionHeader, sourceFetch } from './source'
+import { checkFinancialRead } from './contracts'
 
 type Slot = { start: () => void; priority: number }
 const queue: Slot[] = []
@@ -77,7 +78,11 @@ export function requestJson(url: string, { hosted, priority, revision }: {
         try {
           result = await inSlot(priority, signal, async () => {
             const response = await sourceFetch(url, revision, { signal })
-            if (response.ok) return { data: await response.json() }
+            if (response.ok) {
+              const data: unknown = await response.json()
+              checkFinancialRead(url, data, response.headers.get(revisionHeader))
+              return { data }
+            }
             if ((response.status === 429 || response.status === 503) && attempt < 2) {
               const wait = retryDelay(response.headers.get('Retry-After'), attempt)
               await response.body?.cancel()

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { apiUrl, companyPath, useApi } from './api'
+import { companyPath, submitModel, useApi } from './api'
+import { checkProjection } from './contracts'
 import { currency, scaleFor } from './format'
 import { useSourceFetch } from './source'
 import { DataTable, ExportButton, money, Panel, RefreshNotice, ScrollTable, Status } from './components'
@@ -20,7 +21,7 @@ const outputs = [
 ] as const
 
 type Evidence = { value: number | null; kind: string; source: string | null; verified?: boolean; filing_url?: string; fact?: { derived?: boolean } }
-type Readiness = {
+export type Readiness = {
   anchor_end: string; source_revision: string; history: Record<string, Evidence>; defaults: Record<string, Evidence | null>;
   missing: string[]; blocked: string | null; mode: string; tax_notice: string;
 }
@@ -33,11 +34,11 @@ export type ModelInputs = Record<Scenario, SavedCase> & {
 export type ModelDraft = {
   horizon: number; active: Scenario; drafts: Record<Scenario, Draft>
   opening: { revenue: string; workingCapital: string; revenueSource: string; workingCapitalSource: string }
-  last?: Result; dirty: boolean; available: Scenario[]
+  last?: ProjectionResult; dirty: boolean; available: Scenario[]
 }
 type ModelProps = { ticker: string; saved?: ModelDraft; onModel: (draft: ModelDraft) => void }
 type ApiIssue = { loc: (string | number)[]; msg: string; ctx?: { ge?: number; le?: number } }
-type Result = {
+export type ProjectionResult = {
   source_revision: string; anchor_end: string; ticker: string;
   assumptions: ModelInputs;
   scenarios: Record<Scenario, {
@@ -212,11 +213,7 @@ function ModelingForm({ ticker, state, saved, onModel }: ModelProps & { state: R
       ...Object.fromEntries(scenarios.map(name => [name, serialize(drafts[name], horizon)])),
     }
     try {
-      const response = await send(apiUrl(companyPath(ticker, 'projections')), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
-        signal: controller.signal,
-      })
-      const payload = await response.json().catch(() => null)
+      const { response, payload } = await submitModel(send, companyPath(ticker, 'projections'), input, controller.signal)
       if (controller.signal.aborted) return
       if (!response.ok) {
         if (Array.isArray(payload?.detail)) {
@@ -237,13 +234,11 @@ function ModelingForm({ ticker, state, saved, onModel }: ModelProps & { state: R
           : 'Unable to calculate projections. Try again.')
       }
       if (payload?.blocked) throw new Error(payload.blocked)
-      if (!scenarios.every(name => Array.isArray(payload?.scenarios?.[name]?.rows))) {
-        throw new Error('The financial service returned an incomplete response. Try again.')
-      }
+      checkProjection(payload, horizon)
       if (payload.ticker !== ticker || payload.anchor_end !== state.anchor_end || payload.source_revision !== state.source_revision) {
         throw new Error('Financial inputs changed. Refresh the company and recalculate.')
       }
-      setLast(payload as Result)
+      setLast(payload)
       setDirty(false)
     } catch (failure) {
       if (controller.signal.reason === 'timeout') setError('The projection request timed out. Try again.')

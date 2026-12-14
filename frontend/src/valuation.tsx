@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { apiUrl, companyPath, useApi } from './api'
+import { companyPath, submitModel, useApi } from './api'
 import { axisDigits, currency, distinctDigits, exact } from './format'
 import { useSourceFetch } from './source'
 import { DataTable, ExportButton, number, Panel, RefreshNotice, ScrollTable, Status } from './components'
@@ -239,9 +239,7 @@ function Calculator({ model, ticker, shares, available, saved, onSave }: DraftPr
         share_basis: 'period_end_common', source: draft.bridge_source } : null,
     }
     try {
-      const response = await send(apiUrl(companyPath(ticker, 'valuation')), { method: 'POST',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal })
-      const data = await response.json().catch(() => null)
+      const { response, payload: data } = await submitModel(send, companyPath(ticker, 'valuation'), body, controller.signal)
       if (controller.signal.aborted) return
       if (!response.ok && response.status < 500 && response.status !== 429 && response.status !== 408) {
         if (Array.isArray(data?.detail)) {
@@ -264,6 +262,8 @@ function Calculator({ model, ticker, shares, available, saved, onSave }: DraftPr
       }
       if (!response.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'Valuation unavailable. Try again.')
       if (!data || !Array.isArray(data.sensitivity) || !data.wacc || !data.bridge) throw new Error('Incomplete valuation response. Try again.')
+      if (data.ticker !== ticker || data.anchor_end !== model.anchor_end || data.scenario !== scenario ||
+          data.assumptions?.terminal?.method !== method) throw new Error('Unexpected valuation inputs. Recalculate to continue.')
       if (!controller.signal.aborted) setResult(data)
     } catch (failure) {
       if (!controller.signal.aborted || controller.signal.reason === 'timeout') setRetryable(true)

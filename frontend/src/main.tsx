@@ -1,7 +1,8 @@
 import { lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { clearIssuer, companyPath, DATE, SourceNotice, useApi, useCompanySearch } from './api'
-import type { Company, Row } from './api'
+import type { Company } from './api'
+import type { AnnualOverview } from './contracts'
 import { LazyArea } from './lazy-boundary'
 import { useDraftBook } from './drafts'
 import { RefreshNotice, Status } from './components'
@@ -97,7 +98,7 @@ function App() {
   const search = useCompanySearch(query, searchOpen)
   const directory = useApi<{ max_peers: number }>(isPeerPage ? '/api/directory' : null)
   const [changed, setChanged] = useState('')
-  const response = useApi<Row>(companyPath(ticker, 'overview?retry=' + retry), 2)
+  const response = useApi<AnnualOverview>(companyPath(ticker, 'overview?retry=' + retry), 2)
   const overview = changed === ticker ? { ...response, data: undefined } : response
   const revision = String(overview.data?.['Source Revision'] ?? '')
   const cik = String(overview.data?.CIK ?? '')

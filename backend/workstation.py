@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
 from backend.company_directory import DEFAULTS, directory, seconds
+from backend.contracts import CSV_RESPONSE, Overview, Projection, Quality, Readiness
 from backend.data import ROOT, freshness, freshness_columns, get_company, normalize, resolve
 from backend.derived_cache import AnnualResponseCache, RevisedFiles
 from backend.public_api import PublicAdmission, cors_origins, projection_body_limit
@@ -271,7 +272,7 @@ def company_identity(ticker: str):
     return Company(ticker=company.ticker, name=company.name, cik=company.cik)
 
 
-@app.get("/api/company/{ticker}/overview")
+@app.get("/api/company/{ticker}/overview", response_model=Overview)
 def overview(ticker: str, guard: Guard):
     frame = guard.load(ticker)
     company = verified_company(frame, resolve(ticker))
@@ -286,7 +287,11 @@ def overview(ticker: str, guard: Guard):
     def payload():
         growth = statements_frame(frame, None, 1).filter(like=" YoY (%)")
         latest = pd.DataFrame(frame, copy=False).tail(1).join(growth)
-        return {**records(with_conflicts(frame, dated(latest)))[0], "Directory Name": company.name, **source}
+        row = {**records(with_conflicts(frame, dated(latest)))[0], "Directory Name": company.name, **source,
+               "Ticker": company.ticker, "CIK": company.cik}
+        # The byte cache bypasses FastAPI's response pipeline. Validate once before caching.
+        Overview.model_validate(row)
+        return row
 
     return annual_json(frame, "overview", (company.ticker, company.name, *source.values()), payload)
 
@@ -305,7 +310,7 @@ def financials(ticker: str, guard: Guard, years: Years = 10, section: Section | 
     return annual_json(frame, "financials", (ticker.upper(), years, section), payload)
 
 
-@app.get("/api/company/{ticker}/period-statements")
+@app.get("/api/company/{ticker}/period-statements", responses=CSV_RESPONSE)
 def period_statements(ticker: str, guard: Guard, period: Literal["annual", "quarter", "ttm"], section: Section,
                       limit: Annotated[int, Query(ge=1, le=20)] = 5,
                       format: Literal["json", "csv"] = "json",
@@ -355,14 +360,14 @@ def modeling_validation(ticker: str, guard: Guard, period: Literal["annual", "qu
             "notice": None if rows else "Filing contexts are unavailable for these checks."}
 
 
-@app.get("/api/company/{ticker}/projections")
+@app.get("/api/company/{ticker}/projections", response_model=Readiness, response_model_exclude_unset=True)
 def projection_readiness(ticker: str, guard: Guard):
     company = resolve(ticker)
     frame = guard.load(ticker, periods=True)
     return readiness(frame, verified_company(frame, company))
 
 
-@app.post("/api/company/{ticker}/projections")
+@app.post("/api/company/{ticker}/projections", response_model=Projection, response_model_exclude_unset=True)
 def projections(ticker: str, guard: Guard, inputs: ProjectionRequest):
     company = resolve(ticker)
     frame = guard.load(ticker, periods=True)
@@ -489,7 +494,7 @@ def benchmark(tickers: Annotated[str | None, Query(max_length=336)] = None, year
         return JSONResponse([row for series in executor.map(load, selected.values()) for row in series])
 
 
-@app.get("/api/company/{ticker}/validation")
+@app.get("/api/company/{ticker}/validation", response_model=Quality)
 def validation(ticker: str, guard: Guard):
     company = resolve(ticker)
     baseline = audited_ticker(company)
@@ -544,7 +549,7 @@ def validation(ticker: str, guard: Guard):
     }
 
 
-@app.get("/api/company/{ticker}/reconciliation.csv")
+@app.get("/api/company/{ticker}/reconciliation.csv", response_class=Response, responses=CSV_RESPONSE)
 def reconciliation_report(ticker: str, guard: Guard):
     archive, empty = archived_reconciliation.get(ROOT / "research" / "financial_reconciliation.csv")
     company = resolve(ticker)
@@ -555,7 +560,7 @@ def reconciliation_report(ticker: str, guard: Guard):
                     headers={**pinned, "Content-Disposition": f'attachment; filename="{ticker}-reconciliation.csv"'})
 
 
-@app.get("/api/company/{ticker}/reports/{kind}.csv")
+@app.get("/api/company/{ticker}/reports/{kind}.csv", response_class=Response, responses=CSV_RESPONSE)
 def download(ticker: str, guard: Guard, kind: Literal["financials", "income", "balance", "cash", "ratios", "research"], years: Years = 10):
     frame = guard.load(ticker)
     if kind == "research":

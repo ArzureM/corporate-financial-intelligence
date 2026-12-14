@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { requestJson } from './api-requests'
-import { SourceChanged, SourceContext, useSourceFetch } from './source'
+import { revisionHeader, SourceChanged, SourceContext, useSourceFetch } from './source'
 
 export const DATE = 'Fiscal Period End'
 export type Cell = string | number | null | undefined
@@ -16,6 +16,7 @@ export type Freshness = {
 }
 export type Quality = {
   coverage_basis: { fields_per_period: number; total: number; present: number; includes_derived: boolean; first_end: string; last_end: string }
+  ticker: string; listing_cik: string; source_revision: string
   freshness?: Freshness
   source_origin: string | null
   source_mode: string | null
@@ -153,6 +154,16 @@ export function useApi<T>(url: string | null, priority = 1): Result<T> {
 
   if (!url || !key) return { loading: false }
   return result.url === url ? { ...result, retry: () => setAttempt(value => value + 1) } : { loading: true }
+}
+
+export async function submitModel(send: ReturnType<typeof useSourceFetch>, path: string, body: object, signal: AbortSignal) {
+  const response = await send(apiUrl(path), { method: 'POST', signal, cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const payload = await response.json().catch(() => null)
+  if (response.ok && (!payload?.source_revision || payload.source_revision !== response.headers.get(revisionHeader))) {
+    throw new Error('Financial response revision unavailable. Refresh and recalculate.')
+  }
+  return { response, payload }
 }
 
 // Private analyst inputs live only in the mounted view. Never add these bodies to the GET cache.

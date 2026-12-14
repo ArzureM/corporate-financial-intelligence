@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiUrl, companyPath, useApi } from './api'
 import { useSourceFetch } from './source'
 import { DataTable, ExportButton, number, Panel, RefreshNotice, ScrollTable, Status } from './components'
-import type { ModelInputs } from './financial-modeling'
+import type { ModelDraft, ModelInputs } from './financial-modeling'
 
 const methods = { growth: 'Perpetuity growth', ev_ebit: 'EV / EBIT', ev_ebitda: 'EV / EBITDA' }
 type Method = keyof typeof methods
@@ -114,13 +114,23 @@ function Results({ result, focusBridge }: { result: Result; focusBridge: (key: B
 
 type Eligibility = { eligible: boolean; reason_code: string | null; reason: string | null }
 
-function Calculator({ model, ticker, shares }: { model: ModelInputs; ticker: string; shares: boolean }) {
+type ScenarioDraft = { mode: string; method: Method; draft: Record<string, string> }
+export type ValuationDraft = { active: Case; cases: Partial<Record<Case, ScenarioDraft>> }
+type DraftProps = { saved?: ValuationDraft; onSave: (state: ValuationDraft) => void }
+
+function Calculator({ model, ticker, shares, available, saved, onSave }: DraftProps & {
+  model: ModelInputs; ticker: string; shares: boolean; available: Case[]
+}) {
   const bridgeFields = labels.filter(([key]) => key !== 'shares' || shares)
   const send = useSourceFetch()
-  const [scenario, setScenario] = useState<Case>('base')
-  const [mode, setMode] = useState('direct')
-  const [method, setMethod] = useState<Method>('growth')
-  const [draft, setDraft] = useState<Record<string, string>>({})
+  const [scenario, setScenario] = useState<Case>(saved && available.includes(saved.active) ? saved.active : available[0])
+  const [cases, setCases] = useState<ValuationDraft['cases']>(saved?.cases ?? {})
+  const { mode, method, draft } = cases[scenario] ?? { mode: 'direct', method: 'growth' as Method, draft: {} }
+  useEffect(() => { onSave({ active: scenario, cases }) }, [cases, scenario, onSave])
+  function edit(values: Partial<ScenarioDraft>) {
+    invalidate()
+    setCases(old => ({ ...old, [scenario]: { mode, method, draft, ...values } }))
+  }
   const [result, setResult] = useState<Result>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -134,8 +144,7 @@ function Calculator({ model, ticker, shares }: { model: ModelInputs; ticker: str
     setError('')
   }
   function change(key: string, value: string) {
-    invalidate()
-    setDraft(old => ({ ...old, [key]: value }))
+    edit({ draft: { ...draft, [key]: value } })
   }
   function numeric(key: string, label: string, min: number, max: number, required = true, fallback = '', step = 'any') {
     return <label key={key}>{label}<input id={'value-' + key} type="number" min={min} max={max} step={step}
@@ -194,16 +203,16 @@ function Calculator({ model, ticker, shares }: { model: ModelInputs; ticker: str
   return <>
     <Panel title="Valuation assumptions"><form ref={form} onSubmit={calculate}>
       <div className="controls"><label>FCFF scenario <select value={scenario} onChange={e => { invalidate(); setScenario(e.target.value as Case) }}>
-        {['base', 'optimistic', 'pessimistic'].map(name => <option key={name} value={name}>{title(name)}</option>)}</select></label></div>
+        {available.map(name => <option key={name} value={name}>{title(name)}</option>)}</select></label></div>
       <fieldset><legend>Weighted average cost of capital</legend>
-        <div className="model-opening-fields"><label>WACC method<select value={mode} onChange={e => { invalidate(); setMode(e.target.value) }}>
+        <div className="model-opening-fields"><label>WACC method<select value={mode} onChange={e => edit({ mode: e.target.value })}>
           <option value="direct">Direct analyst assumption</option><option value="components">Market-weighted components</option></select></label>
           {mode === 'direct' ? numeric('rate', 'Assumed WACC (%)', .0000000001, 100)
             : componentFields.map(([key, label, min, max]) => numeric(key, label, min, max, key !== 'preferred_cost' || Number(draft.preferred) > 0))}
           {source('wacc_source', 'WACC assumption source')}</div>
       </fieldset>
       <fieldset><legend>Terminal value</legend><div className="model-opening-fields">
-        <label>Terminal methodology<select value={method} onChange={e => { invalidate(); setMethod(e.target.value as Method) }}>
+        <label>Terminal methodology<select value={method} onChange={e => edit({ method: e.target.value as Method })}>
           {Object.entries(methods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         {method === 'growth' ? numeric(method, 'Terminal growth (%)', -99.9999999999, 99.9999999999)
           : numeric(method, 'Exit multiple (×)', .0000000001, 100)}
@@ -227,7 +236,7 @@ function Calculator({ model, ticker, shares }: { model: ModelInputs; ticker: str
             : numeric('multiple_increment', 'Multiple increment (×)', .000001, 100, true, '1')}
         </div></details>
       <div className="model-actions"><button type="submit" aria-disabled={pending}>{error ? 'Retry valuation' : 'Calculate valuation'}</button>
-        <button type="button" onClick={() => { invalidate(); setDraft({}); setScenario('base'); setMode('direct'); setMethod('growth') }}>Reset valuation</button>
+        <button type="button" onClick={() => { invalidate(); setCases({}); setScenario(available[0]) }}>Reset valuation</button>
         <span role="status">{pending ? 'Calculating valuation…' : ''}</span>
       </div>{error && <Status error={error} />}
     </form></Panel>
@@ -235,9 +244,14 @@ function Calculator({ model, ticker, shares }: { model: ModelInputs; ticker: str
   </>
 }
 
-export default function Valuation({ ticker, model }: { ticker: string; model?: ModelInputs }) {
-  const ready = useApi<{ anchor_end: string; blocked: string | null; missing: string[]; mode: string; share_eligibility: Eligibility }>(companyPath(ticker, 'projections'))
-  const compatible = model && ready.data?.anchor_end === model.anchor_end && !ready.data.blocked
+export default function Valuation({ ticker, modelDraft, saved, onSave }: DraftProps & { ticker: string; modelDraft?: ModelDraft }) {
+  const ready = useApi<{ anchor_end: string; source_revision: string; blocked: string | null; missing: string[]; mode: string; share_eligibility: Eligibility }>(companyPath(ticker, 'projections'))
+  const last = modelDraft?.last
+  const model = last?.assumptions
+  const available = modelDraft?.available ?? []
+  const dirty = modelDraft?.dirty || (last && ready.data && last.source_revision !== ready.data.source_revision)
+  const compatible = model && !dirty && available.length > 0 && last?.ticker === ticker &&
+    ready.data?.anchor_end === model.anchor_end && !ready.data.blocked
   return <div className="content-grid financial-modeling valuation-workspace">
     <Panel title="Valuation readiness">
       <RefreshNotice result={ready} label="Valuation inputs" />
@@ -245,6 +259,9 @@ export default function Valuation({ ticker, model }: { ticker: string; model?: M
         <p>{ticker} · Fiscal close {ready.data.anchor_end}{compatible ? ' · ' + model.horizon + '-year FCFF model' : ''}</p>
         {ready.data.blocked ? <p>{ready.data.blocked}</p> : <p>{compatible ? 'Using the last calculated financial model. '
           : 'Calculate the operating scenarios to supply projected FCFF. '}<a href="#modeling">{compatible ? 'Review financial model' : 'Open financial modeling'}</a></p>}
+        {dirty && <p role="status">The draft or source has changed. Recalculate the financial model before valuation.</p>}
+        {last && !dirty && !available.length && <p role="status">No scenario has complete FCFF. Review the missing model inputs.</p>}
+        {compatible && available.length < 3 && <p className="note">Only scenarios with a complete FCFF schedule are available.</p>}
         {!ready.data.blocked && !ready.data.share_eligibility?.eligible && <p className="note">
           Per-share value unavailable. {ready.data.share_eligibility?.reason ?? 'Security review unavailable.'}
         </p>}
@@ -256,6 +273,7 @@ export default function Valuation({ ticker, model }: { ticker: string; model?: M
         <p className="note">Estimates depend on the selected forecasts, capital costs and terminal assumptions.</p>
       </>}
     </Panel>
-    {compatible && <Calculator ticker={ticker} model={model} shares={ready.data?.share_eligibility?.eligible === true} />}
+    {compatible && <Calculator ticker={ticker} model={model} shares={ready.data?.share_eligibility?.eligible === true}
+      available={available} saved={saved} onSave={onSave} />}
   </div>
 }

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { clearIssuer, companyPath, DATE, SourceNotice, useApi, useCompanySearch } from './api'
 import type { Company, Row } from './api'
-import type { ModelInputs } from './financial-modeling'
+import { useDraftBook } from './drafts'
 import { RefreshNotice, Status } from './components'
 import { SourceContext } from './source'
 import { Benchmark, DataQuality, ForecastPage, Overview, RatioPage, ScenarioPage, Statements } from './research'
@@ -52,8 +52,6 @@ function App() {
     try { return localStorage.getItem('cfi-company') || 'AAPL' } catch { return 'AAPL' }
   })
   const [page, setPage] = useState(getPage)
-  const [lastModel, setLastModel] = useState<{ ticker: string; inputs: ModelInputs }>()
-  const saved = lastModel?.ticker === ticker ? lastModel.inputs : undefined
   const [watchlist, setWatchlist] = useState(initialWatchlist)
   const [known, setKnown] = useState(initialCompanyEntries)
   const [addedPeers, setAddedPeers] = useState<Company[]>([])
@@ -102,12 +100,12 @@ function App() {
   const overview = changed === ticker ? { ...response, data: undefined } : response
   const revision = String(overview.data?.['Source Revision'] ?? '')
   const cik = String(overview.data?.CIK ?? '')
+  const { session, saveModel, saveValuation } = useDraftBook([cik, ticker, overview.data?.[DATE]].join('/'))
   const source = useMemo(() => revision && cik ? {
     ticker, cik, revision,
     changed: () => {
       clearIssuer(ticker)
       setChanged(ticker)
-      setLastModel(previous => previous?.ticker === ticker ? undefined : previous)
     },
   } : null, [ticker, cik, revision])
   const overviewCompany = overview.data?.CIK
@@ -199,9 +197,9 @@ function App() {
       case 'ratios': return <RatioPage ticker={ticker} peers={peerOptions} />
       case 'forecast': return <ForecastPage ticker={ticker} />
       case 'scenarios': return <ScenarioPage ticker={ticker} />
-      case 'modeling': return <FinancialModeling ticker={ticker} saved={saved}
-        onModel={inputs => setLastModel(inputs ? { ticker, inputs } : undefined)} />
-      case 'valuation': return <Valuation key={ticker} ticker={ticker} model={saved} />
+      case 'modeling': return <FinancialModeling ticker={ticker} saved={session?.model} onModel={saveModel} />
+      case 'valuation': return <Valuation ticker={ticker} modelDraft={session?.model}
+        saved={session?.valuation} onSave={saveValuation} />
       case 'reports': return <Reports ticker={ticker} latest={overview.data} />
       case 'quality': return <DataQuality ticker={ticker} />
     }

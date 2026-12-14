@@ -356,10 +356,7 @@ try {
       await page.getByLabel('Exit multiple (×)').fill('8')
       await estimate.click()
       await page.getByText(/CAPM equity cost 10.000%/).waitFor()
-      await page.getByLabel('FCFF scenario').selectOption('optimistic')
-      await estimate.click()
-      await page.getByRole('heading', { name: 'Optimistic valuation estimate' }).waitFor()
-      await page.getByRole('link', { name: 'Review financial model inputs' }).waitFor()
+      assert.deepEqual(await page.getByLabel('FCFF scenario').locator('option').allTextContents(), ['Base'])
     }
     await page.getByRole('button', { name: 'Reset valuation' }).click()
     assert.equal(await waccField.inputValue(), '')

@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { clearIssuer, companyPath, DATE, SourceNotice, useApi, useCompanySearch } from './api'
 import type { Company, Row } from './api'
+import { LazyArea } from './lazy-boundary'
 import { useDraftBook } from './drafts'
 import { RefreshNotice, Status } from './components'
 import { SourceContext } from './source'
@@ -190,17 +191,20 @@ function App() {
       <button type="button" className="retry" onClick={() => { setChanged(''); setRetry(value => value + 1) }}>Refresh company</button>
     </div>
     if (page === 'benchmark') return <Benchmark peers={peerOptions} />
-    if (page === 'overview' && (!overview.error || overview.data)) return <Overview ticker={ticker} data={overview.data} />
     if (!overview.data) return <Status {...overview} retry={() => setRetry(value => value + 1)} />
     switch (page) {
+      case 'overview': return <Overview ticker={ticker} data={overview.data} />
       case 'statements': return <Statements ticker={ticker} />
       case 'ratios': return <RatioPage ticker={ticker} peers={peerOptions} />
       case 'forecast': return <ForecastPage ticker={ticker} />
       case 'scenarios': return <ScenarioPage ticker={ticker} />
-      case 'modeling': return <FinancialModeling ticker={ticker} saved={session?.model} onModel={saveModel} />
-      case 'valuation': return <Valuation ticker={ticker} modelDraft={session?.model}
-        saved={session?.valuation} onSave={saveValuation} />
-      case 'reports': return <Reports ticker={ticker} latest={overview.data} />
+      case 'modeling': return <LazyArea name="modeling workspace">
+        <FinancialModeling ticker={ticker} saved={session?.model} onModel={saveModel} />
+      </LazyArea>
+      case 'valuation': return <LazyArea name="valuation workspace">
+        <Valuation ticker={ticker} modelDraft={session?.model} saved={session?.valuation} onSave={saveValuation} />
+      </LazyArea>
+      case 'reports': return <LazyArea name="report"><Reports ticker={ticker} latest={overview.data} /></LazyArea>
       case 'quality': return <DataQuality ticker={ticker} />
     }
   }
@@ -297,7 +301,7 @@ function App() {
         <RefreshNotice result={overview} label="Company overview" />
         <SourceNotice.Provider value={overview.notice}>
           <SourceContext.Provider value={source}>
-            <div key={page + ':' + ticker + ':' + retry + ':' + revision}><Suspense fallback={<Status loading />}>{content()}</Suspense></div>
+            <div key={page + ':' + ticker + ':' + retry + ':' + revision}>{content()}</div>
           </SourceContext.Provider>
         </SourceNotice.Provider>
       </main>

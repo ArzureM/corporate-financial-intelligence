@@ -1,11 +1,10 @@
-import { lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiUrl, companyPath, useApi } from './api'
 import { currency, scaleFor } from './format'
 import { useSourceFetch } from './source'
 import { DataTable, ExportButton, money, Panel, RefreshNotice, ScrollTable, Status } from './components'
-
-const Chart = lazy(() => import('./chart'))
+import Chart from './chart-view'
 const scenarios = ['base', 'optimistic', 'pessimistic'] as const
 type Scenario = typeof scenarios[number]
 const drivers = [

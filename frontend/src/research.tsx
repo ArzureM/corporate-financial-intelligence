@@ -1,11 +1,10 @@
-import { lazy, useState } from 'react'
+import { useState } from 'react'
 import { currency } from './format'
 import type { FormEvent } from 'react'
 import { companyPath, DATE, reportPath, useApi, useCalculation, useCompanySearch } from './api'
 import type { Company, Forecast, Quality, Ratios, Row } from './api'
 import { DataTable, DownloadLink, money, number, Panel, percent, RefreshNotice, Status, valueFor } from './components'
-
-const Chart = lazy(() => import('./chart'))
+import Chart from './chart-view'
 
 const headline = ['Revenue', 'Net Income', 'Operating Income', 'Free Cash Flow']
 const statements = {
@@ -17,13 +16,13 @@ const sectionLabels = { income: 'Income statement', balance: 'Balance sheet', ca
 const dateColumn = { key: DATE, label: 'Fiscal close' }
 const toYears = (rows: Row[]): Row[] => rows.map(row => ({ ...row, Year: String(row[DATE]).slice(0, 4) }))
 
-export function Overview({ ticker, data }: { ticker: string; data?: Row }) {
+export function Overview({ ticker, data }: { ticker: string; data: Row }) {
   const [periods, setPeriods] = useState(10)
-  const history = useApi<Row[]>(data ? companyPath(ticker, 'financials?years=' + periods) : null, 2)
-  const insights = useApi<Record<string, string>>(data ? companyPath(ticker, 'insights') : null)
-  const quality = useApi<Quality>(data && !history.loading ? companyPath(ticker, 'validation') : null, 0)
-  const forecast = useApi<Forecast>(data && !history.loading ? companyPath(ticker, 'forecast?horizon=2') : null, 0)
-  const latest = data ?? {}
+  const history = useApi<Row[]>(companyPath(ticker, 'financials?years=' + periods), 2)
+  const insights = useApi<Record<string, string>>(companyPath(ticker, 'insights'))
+  const quality = useApi<Quality>(!history.loading ? companyPath(ticker, 'validation') : null, 0)
+  const forecast = useApi<Forecast>(!history.loading ? companyPath(ticker, 'forecast?horizon=2') : null, 0)
+  const latest = data
   const annual = toYears(history.data ?? [])
   const margins = ['Gross Margin (%)', 'Operating Margin (%)', 'Net Profit Margin (%)']
   const growth = latest['Revenue YoY (%)'] ?? latest['Revenue Growth (%)']
@@ -65,14 +64,14 @@ export function Overview({ ticker, data }: { ticker: string; data?: Row }) {
           {[3, 5, 10, 20].map(period => <option key={period} value={period}>{period} years</option>)}
         </select></label>
       </div>
-      {history.data ? <div className="overview-pair history-pair">
+      {history.data?.length ? <div className="overview-pair history-pair">
         <section><h3>Revenue and earnings</h3><Chart data={annual} keys={['Revenue', 'Operating Income', 'Net Income']} bars={['Revenue']} x="Year" height={194} /></section>
         <section><h3>Profitability trends</h3><Chart data={annual} keys={margins} x="Year" unit="%" height={194} /></section>
       </div> : <div className="chart-placeholder"><Status {...history} /></div>}
     </section>
     <section aria-labelledby="performance-commentary">
       <h2 id="performance-commentary">Financial performance commentary</h2>
-      {insights.data ? <dl className="commentary">{Object.entries(insights.data).map(([title, value]) =>
+      {insights.data && Object.keys(insights.data).length ? <dl className="commentary">{Object.entries(insights.data).map(([title, value]) =>
         <div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}</dl> : <Status {...insights} />}
     </section>
     <div className="overview-pair overview-outlook">
@@ -80,7 +79,7 @@ export function Overview({ ticker, data }: { ticker: string; data?: Row }) {
       <div className="overview-section-head"><h2 id="forecast-preview">Revenue forecast preview</h2><a href="#forecast">View revenue models</a></div>
       {forecast.data ? <DataTable rows={forecast.data.forecasts} columns={[
         { key: 'Fiscal Year', label: 'Fiscal year' }, { key: 'Forecast Revenue', label: 'Projected revenue (USD)', render: money }, { key: 'Model', label: 'Forecasting model' },
-      ]} /> : <Status {...forecast} />}
+      ]} /> : <Status {...forecast} loading={history.loading || forecast.loading} />}
     </section>
     <section aria-labelledby="filing-coverage">
       <h2 id="filing-coverage">Filing coverage and verification</h2>
@@ -91,7 +90,7 @@ export function Overview({ ticker, data }: { ticker: string; data?: Row }) {
         {quality.data.captured_reconciliation && <div><dt>Captured reconciliation</dt><dd>
           {quality.data.captured_reconciliation.reported_matches} reported matches · {quality.data.captured_reconciliation.derived_matches} summed-line matches · {quality.data.captured_reconciliation.differences.length} differences · {quality.data.captured_reconciliation.missing_baseline} missing baselines
         </dd></div>}
-      </dl> : <Status {...quality} />}
+      </dl> : <Status {...quality} loading={history.loading || quality.loading} />}
     </section>
     </div>
   </div>
@@ -428,9 +427,9 @@ export function ScenarioPage({ ticker }: { ticker: string }) {
     </form>}
     {isCustom && <p className="note">Only applied assumptions are sent for calculation. Avoid confidential details on a shared service.</p>}
     <h3 className="subhead">First-year assumptions {firstYear}</h3>
-    <DataTable rows={scenarios.filter(row => String(row['Fiscal Year']) === firstYear)} columns={[
+    {scenarios.length > 0 && <DataTable rows={scenarios.filter(row => String(row['Fiscal Year']) === firstYear)} columns={[
       { key: 'Scenario' }, ...['Revenue Growth (%)', 'Net Profit Margin (%)', 'Free Cash Flow Margin (%)'].map(key => ({ key, render: percent })),
-    ]} />
+    ]} />}
     <p className="note">Preset revenue growth can vary by year. The annual projections below show the selected assumptions. Scenario labels carry no probability estimates.</p>
     {result.data ? <>
       <div className="split-grid scenario-charts">

@@ -1,29 +1,15 @@
-import { useState } from 'react'
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import type { Row } from './api'
-import { DataTable, Status } from './components'
-import { currency, number, scaleFor } from './format'
+import type { ChartProps } from './chart-view'
+import { currency, number, type scaleFor } from './format'
 
-const colors = ['#356da5', '#293c51', '#38745e', '#765998', '#a34b43']
-const linePatterns = [undefined, '6 4', '2 3', '8 3 2 3', '12 4']
 const currencyTick = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 })
-const exactNumber = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 17 })
 
-export default function Chart({ data, keys, x, unit: supplied, dashed = [], bars = [], height = 252, zero = false, lastObserved }: {
-  data: Row[]; keys: string[]; x: string; unit?: string; dashed?: string[]; bars?: string[]; height?: number; zero?: boolean; lastObserved?: string
-}) {
-  const [showValues, setShowValues] = useState(false)
-  const seriesColor = (key: string) => colors[keys.indexOf(key) % colors.length]
+export default function Plot({ data, x, unit, bars = [], height = 252, zero = false, lastObserved,
+  visible, chartName, seriesColor, patternFor }: ChartProps & {
+    visible: string[]; unit: string; chartName: string
+    seriesColor: (key: string) => string; patternFor: (key: string) => string | undefined
+  }) {
   const axis = '#46586b'
-  const visible = keys.filter(key => data.some(row => typeof row[key] === 'number'))
-  if (!visible.length) return <Status empty="No chartable values for this selection." />
-  const unit = supplied ?? ('USD ' + scaleFor(data.flatMap(row => visible.map(key => row[key])))).trim()
-  const availablePatterns = dashed.length ? linePatterns.filter(pattern => pattern !== '6 4') : linePatterns
-  const solidAndPatterned = visible.filter(key => !dashed.includes(key) && !bars.includes(key))
-  const patternFor = (key: string) => dashed.includes(key) ? '6 4'
-    : availablePatterns[solidAndPatterned.indexOf(key) % availablePatterns.length]
-  const chartName = visible.join(', ') + ' by ' + x
-  const valueUnit = unit.startsWith('USD') ? 'USD' : unit
   const firstValue = data.flatMap(row => visible.map(key => row[key])).find(value => typeof value === 'number')
   const isConstant = typeof firstValue === 'number'
     && data.every(row => visible.every(key => typeof row[key] !== 'number' || row[key] === firstValue))
@@ -35,16 +21,7 @@ export default function Chart({ data, keys, x, unit: supplied, dashed = [], bars
   const format = (value: number, tick = false) => unit.startsWith('USD')
     ? (tick ? currencyTick.format(value / divisor).replace('-', '−') + scale : currency(value, scale))
     : (tick ? currencyTick.format(value).replace('-', '−') : number(value)) + (unit === 'index' ? '' : unit)
-  return <div className="chart">
-    <div aria-label={chartName + ' · ' + unit} role="img">
-    <div className="chart-key"><span className="chart-unit">{unit === 'index' ? 'Index · base 100' : unit}</span>
-      {visible.length > 1 && visible.map(key => <span key={key}>
-        <svg width="19" height="8" aria-hidden="true">
-          {bars.includes(key) ? <rect x="0" y="1" width="19" height="6" fill={seriesColor(key)} opacity={0.75} />
-            : <line x1="0" x2="19" y1="4" y2="4" stroke={seriesColor(key)} strokeWidth="2" strokeDasharray={patternFor(key)} />}
-        </svg>{key}</span>)}
-      {lastObserved && <span className="chart-cutoff">Last observed FY {lastObserved}</span>}
-    </div>
+  return <div aria-label={chartName + ' · ' + unit} role="img">
     <ResponsiveContainer width="100%" height={height} minWidth={0}>
       <ComposedChart accessibilityLayer={false} data={data} margin={{ top: 12, right: 13, bottom: 3, left: 0 }}>
         <CartesianGrid vertical={false} stroke={'#dfe6ed'} />
@@ -66,12 +43,5 @@ export default function Chart({ data, keys, x, unit: supplied, dashed = [], bars
           connectNulls={false} isAnimationActive={false} />)}
       </ComposedChart>
     </ResponsiveContainer>
-    </div>
-    <details className="chart-data" onToggle={event => setShowValues(event.currentTarget.open)}>
-      <summary aria-label={'Chart values for ' + chartName}>Chart values</summary>
-      {showValues && <DataTable label={chartName} rows={data} columns={[{ key: x },
-        ...visible.map(key => ({ key, label: key + ' (' + valueUnit + ')',
-          render: (value: Row[string]) => typeof value === 'number' ? exactNumber.format(value) : 'N/A' }))]} />}
-    </details>
   </div>
 }

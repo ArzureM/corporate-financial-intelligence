@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiUrl, companyPath, useApi } from './api'
-import { DataTable, number, Panel, RefreshNotice, ScrollTable, Status } from './components'
+import { useSourceFetch } from './source'
+import { DataTable, ExportButton, number, Panel, RefreshNotice, ScrollTable, Status } from './components'
 import type { ModelInputs } from './financial-modeling'
 
 const methods = { growth: 'Perpetuity growth', ev_ebit: 'EV / EBIT', ev_ebitda: 'EV / EBITDA' }
@@ -63,16 +64,8 @@ function Results({ result, focusBridge }: { result: Result; focusBridge: (key: B
     ({ name: title(name), kind: item?.kind ?? 'missing', source: item?.source }))
   const rates = result.model_provenance.drivers ?? []
   const sources = [...new Set(rates.flatMap(row => Object.values(row).map(item => item?.source).filter(Boolean)))]
-  function download() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = result.ticker + '-' + result.scenario + '-valuation.json'
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
   return <>
-    <Panel title={title(result.scenario) + ' valuation estimate'} action={<button onClick={download}>Export valuation JSON</button>}>
+    <Panel title={title(result.scenario) + ' valuation estimate'} action={<ExportButton name={result.ticker + '-' + result.scenario + '-valuation.json'} data={result}>Export valuation JSON</ExportButton>}>
       <p role="status">{title(result.mode)} · FCFF model {result.projection_mode} · Fiscal close {result.anchor_end}</p>
       {result.missing.length > 0 && <><ul>{result.missing.map(item => <li key={item}>{item}</li>)}</ul>
         <a href="#modeling">Review financial model inputs</a></>}
@@ -123,6 +116,7 @@ type Eligibility = { eligible: boolean; reason_code: string | null; reason: stri
 
 function Calculator({ model, ticker, shares }: { model: ModelInputs; ticker: string; shares: boolean }) {
   const bridgeFields = labels.filter(([key]) => key !== 'shares' || shares)
+  const send = useSourceFetch()
   const [scenario, setScenario] = useState<Case>('base')
   const [mode, setMode] = useState('direct')
   const [method, setMethod] = useState<Method>('growth')
@@ -181,7 +175,7 @@ function Calculator({ model, ticker, shares }: { model: ModelInputs; ticker: str
         share_basis: 'period_end_common', source: draft.bridge_source } : null,
     }
     try {
-      const response = await fetch(apiUrl(companyPath(ticker, 'valuation')), { method: 'POST',
+      const response = await send(apiUrl(companyPath(ticker, 'valuation')), { method: 'POST',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal })
       const data = await response.json().catch(() => null)
       if (!response.ok) throw new Error(Array.isArray(data?.detail)

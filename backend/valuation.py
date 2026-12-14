@@ -123,6 +123,7 @@ class ValuationResult(BoundedInput):
     methodology_version: Literal["cfie-dcf-1"]
     projection_version: str
     freshness: dict[str, str | None]
+    source_revision: str | None
     units: dict[str, str]
     scenario: ScenarioName
     projection_mode: Mode
@@ -230,7 +231,7 @@ def value_company(frame, company, inputs):
             reason_code, share_reason = "missing_shares", "Supply compatible period-end common shares."
     return ValuationResult(ticker=company.ticker, anchor_end=model["anchor_end"], methodology_version="cfie-dcf-1",
                            projection_version=model["methodology_version"], scenario=inputs.scenario,
-                           freshness=model["freshness"],
+                           freshness=model["freshness"], source_revision=model["source_revision"],
                            units={"amounts": "USD", "per_share": "USD/share", "shares": "period-end share count",
                                   "rates": "decimal fraction", "exit_multiple": "times final-year metric"},
                            projection_mode=case.get("mode", "unavailable"), mode="analyst-assisted" if dcf else "unavailable",

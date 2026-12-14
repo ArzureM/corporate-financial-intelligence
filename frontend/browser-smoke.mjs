@@ -72,7 +72,9 @@ try {
   await frequency.selectOption('quarter')
   await text('Quarterly filing contexts are unavailable for this source.')
   const fixture = '**/period-statements?section=cash&period=ttm&limit=5'
-  await page.route(fixture, route => route.fulfill({ json: {
+  await page.route(fixture, route => route.fulfill({ headers: {
+    'X-CFIE-Revision': route.request().headers()['x-cfie-revision'],
+  }, json: {
     period: 'ttm', source: 'Synthetic browser fixture', notice: null,
     rows: [{ start: '2024-09-29', end: '2025-09-27', quarter: 4, cells: {
       'Operating Cash Flow': { value: 10000000, status: 'derived', formula: 'Sum of four standalone quarters' },
@@ -94,7 +96,9 @@ try {
   await modeling.check()
   await text('Modeling filing contexts are unavailable for this source.')
   const modelingFixture = '**/period-statements?section=income&period=annual&limit=5&scope=modeling'
-  await page.route(modelingFixture, route => route.fulfill({ json: {
+  await page.route(modelingFixture, route => route.fulfill({ headers: {
+    'X-CFIE-Revision': route.request().headers()['x-cfie-revision'],
+  }, json: {
     period: 'annual', source: 'Synthetic modeling fixture', notice: null,
     definitions: { 'Basic Weighted-Average Shares': 'Reported basic EPS denominator.' },
     rows: [{ start: '2024-09-29', end: '2025-09-27', quarter: 4, cells: {

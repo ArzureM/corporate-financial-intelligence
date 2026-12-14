@@ -1,3 +1,4 @@
+from hashlib import sha256
 import json
 import logging
 import os
@@ -42,6 +43,24 @@ def refresh_failure(error):
     return "invalid_data"
 
 
+def source_revision(frame):
+    """Hash normalized annual values and the evidence for other periods once per load."""
+    attrs = frame.attrs
+    mode = attrs.get("source_mode")
+    periods = attrs.get("period_statements")
+    evidence = {
+        "version": 1, "cik": attrs.get("cik"), "profile": attrs.get("industry_profile"),
+        "mode": "sec" if mode in ("live", "cached") else mode,
+        "fetched_at": attrs.get("fetched_at"), "failure": attrs.get("refresh_failure"),
+        "predecessor": attrs.get("predecessor"), "provenance": attrs.get("provenance"),
+        "revenue": attrs.get("revenue_observations"), "contexts": periods.payload if periods else None,
+    }
+    digest = sha256(json.dumps(evidence, sort_keys=True, separators=(",", ":")).encode())
+    annual = pd.DataFrame(frame, copy=False).drop(columns=["Ticker"], errors="ignore")
+    digest.update(annual.to_csv(lineterminator="\n").encode())
+    return digest.hexdigest()
+
+
 def freshness(frame):
     attrs = frame.attrs
     mode = attrs.get("source_mode")
@@ -56,7 +75,7 @@ def freshness(frame):
 
 def freshness_columns(frame):
     info = freshness(frame)
-    return {"Freshness": info["state"], "Last Filing Date": info["latest_filing"],
+    return {"Source Revision": frame.attrs.get("source_revision"), "Freshness": info["state"], "Last Filing Date": info["latest_filing"],
             "Cache Created At": info["cache_created_at"], "Refresh Attempt At": info["refresh_attempt_at"],
             "Refresh Failure": info["refresh_failure"], "Cache Expires At": info["expires_at"]}
 
@@ -334,6 +353,7 @@ def get_company(ticker, *, require_period_contexts=False):
              for item in values.values() if item.get("filed") and item.get("status") != "conflict"),
             default=None,
         )
+        frame.attrs["source_revision"] = source_revision(frame)
         remember(cik, CacheEntry(frame, monotonic() + expiry, live_at,
                                  period_refresh_attempted=attempted_at is not None))
         return frame

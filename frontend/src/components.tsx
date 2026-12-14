@@ -1,5 +1,6 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { apiUrl, SourceNotice, type Cell, type Result, type Row } from './api'
+import { SourceContext, useSourceFetch } from './source'
+import { apiUrl, companyPath, SourceNotice, type Cell, type Result, type Row } from './api'
 
 export const number = (value: Cell, digits = 2) => typeof value === 'number' ? value.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits }) : 'N/A'
 export const money = (value: Cell) => typeof value === 'number' ? (value < 0 ? '−' : '') + '$' + number(Math.abs(value) / 1e9) + 'B' : 'N/A'
@@ -37,8 +38,62 @@ export function RefreshNotice({ result, label }: { result: Result<unknown>; labe
   return <Status retry={retry} error={[label + '.', cached, notice].filter(Boolean).join(' ')} />
 }
 
+function saveBlob(data: Blob, name: string) {
+  const url = URL.createObjectURL(data)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function useDownload() {
+  const source = useContext(SourceContext)
+  const send = useSourceFetch()
+  const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
+  const current = useRef<AbortController | null>(null)
+  useEffect(() => () => current.current?.abort(), [])
+  async function download(href: string, local?: { name: string; data: Blob }) {
+    if (pending) return
+    setError('')
+    setPending(true)
+    const request = new AbortController()
+    current.current = request
+    const timer = window.setTimeout(() => request.abort('timeout'), 80_000)
+    try {
+      const response = await send(apiUrl(href), { signal: request.signal })
+      if (!response.ok) throw new Error('Export unavailable.')
+      const name = response.headers.get('Content-Disposition')?.match(/filename="([A-Za-z0-9_.-]+)"/)?.[1]
+      if (local) await response.body?.cancel()
+      const data = local?.data ?? await response.blob()
+      if (!request.signal.aborted) saveBlob(data, local?.name ?? name ?? 'financial-data.csv')
+    } catch {
+      if (!request.signal.aborted || request.signal.reason === 'timeout') setError('Export unavailable. Check the source and retry.')
+    } finally {
+      window.clearTimeout(timer)
+      setPending(false)
+    }
+  }
+  return { source, error, pending, download }
+}
+
+export function ExportButton({ name, data, children }: { name: string; data: unknown; children: ReactNode }) {
+  const { source, error, pending, download } = useDownload()
+  return <><button type="button" disabled={!source || pending}
+    onClick={() => source && download(companyPath(source.ticker, 'overview'), {
+      name, data: data instanceof Blob ? data : new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+    })}>{children}</button>
+    {error && <Status error={error} />}</>
+}
+
 export function DownloadLink({ href, children = 'CSV' }: { href: string; children?: ReactNode }) {
-  return <a className="button" href={apiUrl(href)}>{children}</a>
+  const { source, error, pending, download } = useDownload()
+  const link = href + (source ? (href.includes('?') ? '&' : '?') + 'revision=' + source.revision : '')
+  return <><a className="button" href={apiUrl(link)} aria-disabled={pending} onClick={event => {
+    event.preventDefault()
+    void download(link)
+  }}>{children}</a>{error && <Status error={error} />}</>
 }
 
 export function ScrollTable({ children, label }: { children: ReactNode; label: string }) {

@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { companyPath, DATE, SourceNotice, useApi, useCompanySearch } from './api'
+import { clearIssuer, companyPath, DATE, SourceNotice, useApi, useCompanySearch } from './api'
 import type { Company, Row } from './api'
 import type { ModelInputs } from './financial-modeling'
 import { RefreshNotice, Status } from './components'
+import { SourceContext } from './source'
 import { Benchmark, DataQuality, ForecastPage, Overview, RatioPage, ScenarioPage, Statements } from './research'
 import './styles.css'
 
@@ -96,7 +97,19 @@ function App() {
     ? '/api/companies' : null)
   const search = useCompanySearch(query, searchOpen)
   const directory = useApi<{ max_peers: number }>(isPeerPage ? '/api/directory' : null)
-  const overview = useApi<Row>(companyPath(ticker, 'overview?retry=' + retry), 2)
+  const [changed, setChanged] = useState('')
+  const response = useApi<Row>(companyPath(ticker, 'overview?retry=' + retry), 2)
+  const overview = changed === ticker ? { ...response, data: undefined } : response
+  const revision = String(overview.data?.['Source Revision'] ?? '')
+  const cik = String(overview.data?.CIK ?? '')
+  const source = useMemo(() => revision && cik ? {
+    ticker, cik, revision,
+    changed: () => {
+      clearIssuer(ticker)
+      setChanged(ticker)
+      setLastModel(previous => previous?.ticker === ticker ? undefined : previous)
+    },
+  } : null, [ticker, cik, revision])
   const overviewCompany = overview.data?.CIK
     ? { ticker, cik: String(overview.data.CIK), name: String(overview.data['Directory Name'] ?? overview.data.Company ?? ticker) } : undefined
   const listedCompany = overviewCompany ?? companies.data?.find(item => item.ticker === ticker)
@@ -150,6 +163,7 @@ function App() {
   function select(next: string, fromSearch = false) {
     const entry = results.find(item => item.ticker === next)
     if (entry && !known.some(item => item.ticker === next)) setKnown(list => [...list, entry])
+    if (next !== ticker) setChanged('')
     setTicker(next)
     try { localStorage.setItem('cfi-company', next) } catch { /* Keep the in-session selection. */ }
     if (fromSearch) {
@@ -173,6 +187,10 @@ function App() {
   }
 
   function content() {
+    if (changed === ticker) return <div role="alert" className="status status-error">
+      Financial source changed. Refresh the company to load consistent figures and recalculate the model.
+      <button type="button" className="retry" onClick={() => { setChanged(''); setRetry(value => value + 1) }}>Refresh company</button>
+    </div>
     if (page === 'benchmark') return <Benchmark peers={peerOptions} />
     if (page === 'overview' && (!overview.error || overview.data)) return <Overview ticker={ticker} data={overview.data} />
     if (!overview.data) return <Status {...overview} retry={() => setRetry(value => value + 1)} />
@@ -280,7 +298,9 @@ function App() {
         </div>
         <RefreshNotice result={overview} label="Company overview" />
         <SourceNotice.Provider value={overview.notice}>
-          <div key={page + ':' + ticker + ':' + retry}><Suspense fallback={<Status loading />}>{content()}</Suspense></div>
+          <SourceContext.Provider value={source}>
+            <div key={page + ':' + ticker + ':' + retry + ':' + revision}><Suspense fallback={<Status loading />}>{content()}</Suspense></div>
+          </SourceContext.Provider>
         </SourceNotice.Provider>
       </main>
     </div>

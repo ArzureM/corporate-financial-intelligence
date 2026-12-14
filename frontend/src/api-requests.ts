@@ -1,3 +1,5 @@
+import { sourceFetch } from './source'
+
 type Slot = { start: () => void; priority: number }
 const queue: Slot[] = []
 let active = 0
@@ -60,8 +62,11 @@ function retryDelay(header: string | null, attempt: number) {
 type Shared = { promise: Promise<unknown>; users: number; controller: AbortController }
 const pending = new Map<string, Shared>()
 
-export function requestJson(url: string, { hosted, priority }: { hosted: boolean; priority: number }) {
-  let request = pending.get(url)
+export function requestJson(url: string, { hosted, priority, revision }: {
+  hosted: boolean; priority: number; revision?: string
+}) {
+  const key = url + '#' + (revision ?? '')
+  let request = pending.get(key)
   if (!request) {
     const controller = new AbortController()
     const { signal } = controller
@@ -71,7 +76,7 @@ export function requestJson(url: string, { hosted, priority }: { hosted: boolean
         let result: { data: unknown } | { wait: number }
         try {
           result = await inSlot(priority, signal, async () => {
-            const response = await fetch(url, { signal })
+            const response = await sourceFetch(url, revision, { signal })
             if (response.ok) return { data: await response.json() }
             if ((response.status === 429 || response.status === 503) && attempt < 2) {
               const wait = retryDelay(response.headers.get('Retry-After'), attempt)
@@ -102,10 +107,10 @@ export function requestJson(url: string, { hosted, priority }: { hosted: boolean
       throw error
     }).finally(() => {
       window.clearTimeout(timer)
-      if (pending.get(url)?.controller === controller) pending.delete(url)
+      if (pending.get(key)?.controller === controller) pending.delete(key)
     })
     request = { controller, promise, users: 0 }
-    pending.set(url, request)
+    pending.set(key, request)
   }
 
   const shared = request
@@ -115,8 +120,8 @@ export function requestJson(url: string, { hosted, priority }: { hosted: boolean
     release() {
       shared.users--
       window.setTimeout(() => {
-        if (shared.users || pending.get(url) !== shared) return
-        pending.delete(url)
+        if (shared.users || pending.get(key) !== shared) return
+        pending.delete(key)
         shared.controller.abort()
       }, 0)
     },

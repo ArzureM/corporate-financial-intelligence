@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -40,7 +40,8 @@ app.middleware("http")(projection_body_limit)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins(PUBLIC),
-    allow_methods=["GET", "POST"], allow_headers=["Content-Type"], expose_headers=["Retry-After", "X-CFIE-Refresh", "X-CFIE-Refresh-Attempt"],
+    allow_methods=["GET", "POST"], allow_headers=["Content-Type", "X-CFIE-Revision"],
+    expose_headers=["Retry-After", "X-CFIE-Refresh", "X-CFIE-Refresh-Attempt", "X-CFIE-Revision", "Content-Disposition"],
 )
 DATE = "Fiscal Period End"
 STATEMENTS = {
@@ -91,6 +92,34 @@ PEER_LIMIT = seconds("CFI_MAX_PEERS", 8, maximum=16)
 annual_responses = AnnualResponseCache()
 
 
+REVISION = "X-CFIE-Revision"
+
+
+def revision_headers(frame):
+    revision = frame.attrs.get("source_revision")
+    return {REVISION: revision, "Cache-Control": "no-store"} if revision else {}
+
+
+class SourceGuard:
+    """Load only after input validation. Older clients may omit the expected revision."""
+
+    def __init__(self, request: Request, response: Response,
+                 expected: Annotated[str | None, Header(alias=REVISION)] = None):
+        self.response = response
+        self.expected = [item for item in (expected, request.query_params.get("revision")) if item is not None]
+
+    def load(self, ticker, *, periods=False):
+        frame = get_company(ticker, require_period_contexts=True) if periods else get_company(ticker)
+        headers = revision_headers(frame)
+        if any(expected != headers.get(REVISION) for expected in self.expected):
+            raise HTTPException(409, "Financial source changed. Refresh the company before continuing.", headers=headers)
+        self.response.headers.update(headers)
+        return frame
+
+
+Guard = Annotated[SourceGuard, Depends()]
+
+
 def annual_body(frame, kind, parameters, payload):
     revision = frame.attrs.get("revision")
 
@@ -99,12 +128,13 @@ def annual_body(frame, kind, parameters, payload):
 
     if revision is None:
         return render()
-    key = (frame.attrs["cik"], revision, kind, parameters)
+    key = (frame.attrs["cik"], revision, frame.attrs.get("source_revision"), kind, parameters)
     return annual_responses.get(key, render)
 
 
 def annual_json(frame, kind, parameters, payload):
-    return Response(annual_body(frame, kind, parameters, payload), media_type="application/json")
+    return Response(annual_body(frame, kind, parameters, payload), media_type="application/json",
+                    headers=revision_headers(frame))
 
 
 def audited_ticker(company):
@@ -240,8 +270,8 @@ def company_identity(ticker: str):
 
 
 @app.get("/api/company/{ticker}/overview")
-def overview(ticker: str):
-    frame = get_company(ticker)
+def overview(ticker: str, guard: Guard):
+    frame = guard.load(ticker)
     company = verified_company(frame, resolve(ticker))
     source = {**freshness_columns(frame), "Source": frame.attrs.get("source"), "Source Origin": frame.attrs.get("source_origin"),
               "Source Mode": frame.attrs.get("source_mode"), "Fetched At": frame.attrs.get("fetched_at"),
@@ -256,8 +286,8 @@ def overview(ticker: str):
 
 
 @app.get("/api/company/{ticker}/financials")
-def financials(ticker: str, years: Years = 10, section: Section | None = None):
-    frame = get_company(ticker)
+def financials(ticker: str, guard: Guard, years: Years = 10, section: Section | None = None):
+    frame = guard.load(ticker)
 
     def payload():
         statement = statements_frame(frame, section, years)
@@ -270,13 +300,13 @@ def financials(ticker: str, years: Years = 10, section: Section | None = None):
 
 
 @app.get("/api/company/{ticker}/period-statements")
-def period_statements(ticker: str, period: Literal["annual", "quarter", "ttm"], section: Section,
+def period_statements(ticker: str, guard: Guard, period: Literal["annual", "quarter", "ttm"], section: Section,
                       limit: Annotated[int, Query(ge=1, le=20)] = 5,
                       format: Literal["json", "csv"] = "json",
                       scope: Literal["standard", "modeling"] = "standard"):
     if period == "annual" and scope != "modeling":
         raise HTTPException(422, "Use the annual financials route or request modeling scope.")
-    frame = get_company(ticker, require_period_contexts=True)
+    frame = guard.load(ticker, periods=True)
     engine = frame.attrs.get("period_statements")
     metrics = [*STATEMENTS[section], *industry_fields(frame, section)]
     definitions = None
@@ -302,15 +332,15 @@ def period_statements(ticker: str, period: Literal["annual", "quarter", "ttm"], 
             Ticker=normalize(ticker), CIK=frame.attrs.get("cik"), Source=frame.attrs.get("source"),
             **{"SEC Retrieved At": frame.attrs.get("fetched_at"), **freshness_columns(frame)})
         return Response(output.to_csv(index=False), media_type="text/csv",
-                        headers={"Content-Disposition": f'attachment; filename="{normalize(ticker)}-{section}-{period}.csv"'})
-    return {"period": period, "freshness": freshness(frame), "source": frame.attrs.get("source"), "source_mode": frame.attrs.get("source_mode"),
+                        headers={**revision_headers(frame), "Content-Disposition": f'attachment; filename="{normalize(ticker)}-{section}-{period}.csv"'})
+    return {"period": period, "source_revision": frame.attrs.get("source_revision"), "freshness": freshness(frame), "source": frame.attrs.get("source"), "source_mode": frame.attrs.get("source_mode"),
             "fetched_at": frame.attrs.get("fetched_at"), "notice": notice, "rows": rows,
             **({"definitions": definitions} if definitions is not None else {})}
 
 
 @app.get("/api/company/{ticker}/validation/modeling")
-def modeling_validation(ticker: str, period: Literal["annual", "quarter"] = "annual"):
-    frame = get_company(ticker, require_period_contexts=True)
+def modeling_validation(ticker: str, guard: Guard, period: Literal["annual", "quarter"] = "annual"):
+    frame = guard.load(ticker, periods=True)
     engine = frame.attrs.get("period_statements")
     rows = validate_periods(engine.modeling, period, 5) if engine else []
     return {"period": period, "rows": rows,
@@ -318,16 +348,16 @@ def modeling_validation(ticker: str, period: Literal["annual", "quarter"] = "ann
 
 
 @app.get("/api/company/{ticker}/projections")
-def projection_readiness(ticker: str):
+def projection_readiness(ticker: str, guard: Guard):
     company = resolve(ticker)
-    frame = get_company(ticker, require_period_contexts=True)
+    frame = guard.load(ticker, periods=True)
     return readiness(frame, verified_company(frame, company))
 
 
 @app.post("/api/company/{ticker}/projections")
-def projections(ticker: str, inputs: ProjectionRequest):
+def projections(ticker: str, guard: Guard, inputs: ProjectionRequest):
     company = resolve(ticker)
-    frame = get_company(ticker, require_period_contexts=True)
+    frame = guard.load(ticker, periods=True)
     verified_company(frame, company)
     try:
         return run_model(frame, company, inputs)
@@ -357,9 +387,9 @@ async def validation_errors(request, error):
 
 
 @app.post("/api/company/{ticker}/valuation")
-def valuation(ticker: str, inputs: ValuationRequest) -> ValuationResult:
+def valuation(ticker: str, guard: Guard, inputs: ValuationRequest) -> ValuationResult:
     company = resolve(ticker)
-    frame = get_company(ticker, require_period_contexts=True)
+    frame = guard.load(ticker, periods=True)
     verified_company(frame, company)
     try:
         return value_company(frame, company, inputs)
@@ -368,13 +398,13 @@ def valuation(ticker: str, inputs: ValuationRequest) -> ValuationResult:
 
 
 @app.get("/api/company/{ticker}/ratios")
-def ratios(ticker: str, years: Years = 10):
-    return {"definitions": DEFINITIONS, "history": records(dated(get_company(ticker).tail(years).reindex(columns=RATIOS)))}
+def ratios(ticker: str, guard: Guard, years: Years = 10):
+    return {"definitions": DEFINITIONS, "history": records(dated(guard.load(ticker).tail(years).reindex(columns=RATIOS)))}
 
 
 @app.get("/api/company/{ticker}/insights")
-def insights(ticker: str) -> dict[str, str]:
-    return InsightsEngine(get_company(ticker)).generate_insights()
+def insights(ticker: str, guard: Guard) -> dict[str, str]:
+    return InsightsEngine(guard.load(ticker)).generate_insights()
 
 
 def forecast_payload(frame, horizon, model=None):
@@ -389,22 +419,22 @@ def forecast_payload(frame, horizon, model=None):
 
 @app.get("/api/company/{ticker}/forecast")
 @app.get("/api/company/{ticker}/backtest")
-def forecast(ticker: str, horizon: Horizon = 3, model: Model | None = None):
+def forecast(ticker: str, guard: Guard, horizon: Horizon = 3, model: Model | None = None):
     try:
-        return forecast_payload(get_company(ticker), horizon, model)
+        return forecast_payload(guard.load(ticker), horizon, model)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
 
 
 @app.post("/api/company/{ticker}/scenarios")
-def custom_scenario(ticker: str, inputs: CustomScenario):
-    return scenarios(ticker, ScenarioInputs(**inputs.model_dump()))
+def custom_scenario(ticker: str, guard: Guard, inputs: CustomScenario):
+    return scenarios(ticker, guard, ScenarioInputs(**inputs.model_dump()))
 
 
 @app.get("/api/company/{ticker}/scenarios")
-def scenarios(ticker: str, inputs: Annotated[ScenarioInputs, Query()]):
+def scenarios(ticker: str, guard: Guard, inputs: Annotated[ScenarioInputs, Query()]):
     try:
-        engine = ScenarioEngine(get_company(ticker))
+        engine = ScenarioEngine(guard.load(ticker))
         if inputs.growth is not None and inputs.profit_margin is not None and inputs.fcf_margin is not None:
             return records(engine.custom(inputs.horizon, inputs.growth / 100,
                                          inputs.profit_margin / 100, inputs.fcf_margin / 100))
@@ -431,7 +461,7 @@ def benchmark(tickers: Annotated[str | None, Query(max_length=336)] = None, year
             if error.status_code not in (422, 503):
                 raise
             return [{"Ticker": company.ticker, "Company": company.name, "Source": "Unavailable", "Availability": error.detail}]
-        labels = {"Source": frame.attrs.get("source"), **freshness_columns(frame),
+        labels = {"CIK": company.cik, "Source": frame.attrs.get("source"), **freshness_columns(frame),
                   "Source Mode": frame.attrs.get("source_mode"), "Fetched At": frame.attrs.get("fetched_at"),
                   "Industry Profile": frame.attrs.get("industry_profile", "general")}
 
@@ -451,10 +481,10 @@ def benchmark(tickers: Annotated[str | None, Query(max_length=336)] = None, year
 
 
 @app.get("/api/company/{ticker}/validation")
-def validation(ticker: str):
+def validation(ticker: str, guard: Guard):
     company = resolve(ticker)
     baseline = audited_ticker(company)
-    frame = get_company(ticker).tail(5)
+    frame = guard.load(ticker).tail(5)
     verified_company(frame, company)
     statements = pd.DataFrame(frame, copy=False).reindex(columns=METRICS).replace([np.inf, -np.inf], np.nan)
     missing = int(statements.isna().sum().sum())
@@ -479,6 +509,7 @@ def validation(ticker: str):
         "has_archived_reconciliation": baseline in archive,
         "coverage": "partial" if missing else "extracted", "source": frame.attrs.get("source"),
         "source_origin": frame.attrs.get("source_origin"), "freshness": freshness(frame),
+        "source_revision": frame.attrs.get("source_revision"),
         "source_mode": frame.attrs.get("source_mode"), "fetched_at": frame.attrs.get("fetched_at"),
         "source_url": f"https://data.sec.gov/api/xbrl/companyfacts/CIK{facts_cik}.json",
         "completeness": (1 - missing / statements.size) * 100,
@@ -502,22 +533,24 @@ def validation(ticker: str):
 
 
 @app.get("/api/company/{ticker}/reconciliation.csv")
-def reconciliation_report(ticker: str):
+def reconciliation_report(ticker: str, guard: Guard):
     archive, empty = archived_reconciliation.get(ROOT / "research" / "financial_reconciliation.csv")
     company = resolve(ticker)
     ticker = company.ticker
+    pinned = revision_headers(guard.load(ticker)) if guard.expected else {}
     audit = archive.get(audited_ticker(company))
     return Response(audit[3] if audit else empty, media_type="text/csv",
-                    headers={"Content-Disposition": f'attachment; filename="{ticker}-reconciliation.csv"'})
+                    headers={**pinned, "Content-Disposition": f'attachment; filename="{ticker}-reconciliation.csv"'})
 
 
 @app.get("/api/company/{ticker}/reports/{kind}.csv")
-def download(ticker: str, kind: Literal["financials", "income", "balance", "cash", "ratios", "research"], years: Years = 10):
-    frame = get_company(ticker)
+def download(ticker: str, guard: Guard, kind: Literal["financials", "income", "balance", "cash", "ratios", "research"], years: Years = 10):
+    frame = guard.load(ticker)
     if kind == "research":
         latest = records(dated(frame.tail(1)))[0]
         rows = [("Latest annual results", metric, latest.get(metric)) for metric in [DATE, *METRICS, *industry_fields(frame), *RATIOS]]
         rows.extend((
+            ("Data source", "Ticker", normalize(ticker)), ("Data source", "CIK", frame.attrs.get("cik")),
             ("Data source", "Source", frame.attrs.get("source")),
             ("Data source", "SEC retrieval time", frame.attrs.get("fetched_at")),
         ))
@@ -537,7 +570,8 @@ def download(ticker: str, kind: Literal["financials", "income", "balance", "cash
     else:
         report = statements_frame(frame, None if kind == "financials" else kind, years)
     if kind != "research":
-        report = report.assign(Source=frame.attrs.get("source"), **{"SEC Retrieved At": frame.attrs.get("fetched_at"), **freshness_columns(frame)})
+        report = report.assign(Ticker=normalize(ticker), CIK=frame.attrs.get("cik"), Source=frame.attrs.get("source"),
+                               **{"SEC Retrieved At": frame.attrs.get("fetched_at"), **freshness_columns(frame)})
     return Response(report.replace([np.inf, -np.inf], np.nan).to_csv(index=False),
                     media_type="text/csv",
-                    headers={"Content-Disposition": f'attachment; filename="{normalize(ticker)}-{kind}.csv"'})
+                    headers={**revision_headers(frame), "Content-Disposition": f'attachment; filename="{normalize(ticker)}-{kind}.csv"'})

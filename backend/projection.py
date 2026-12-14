@@ -240,7 +240,8 @@ def readiness(frame, company):
             ForecastEngine(frame)
         except ValueError as error:
             gaps.append(str(error))
-    return {"freshness": freshness(frame), "anchor_end": end, "anchor_start": latest["start"] if latest else None, "history": history,
+    return {"freshness": freshness(frame), "source_revision": frame.attrs.get("source_revision"),
+            "anchor_end": end, "anchor_start": latest["start"] if latest else None, "history": history,
             "defaults": defaults, "missing": gaps, "blocked": blocked, "share_eligibility": share_eligibility(company),
             "mode": "unavailable" if blocked or gaps else "automated", "tax_notice": TAX_NOTICE}
 

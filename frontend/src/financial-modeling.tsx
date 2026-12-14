@@ -1,7 +1,8 @@
 import { lazy, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiUrl, companyPath, useApi } from './api'
-import { DataTable, money, Panel, RefreshNotice, ScrollTable, Status } from './components'
+import { useSourceFetch } from './source'
+import { DataTable, ExportButton, money, Panel, RefreshNotice, ScrollTable, Status } from './components'
 
 const Chart = lazy(() => import('./chart'))
 const scenarios = ['base', 'optimistic', 'pessimistic'] as const
@@ -84,6 +85,7 @@ const serialize = (value: Draft, horizon: number) => ({
 })
 
 function ModelingForm({ ticker, state, saved, onModel }: ModelProps & { state: Readiness }) {
+  const send = useSourceFetch()
   const [horizon, setHorizon] = useState(saved?.horizon ?? 5)
   const [active, setActive] = useState<Scenario>('base')
   const [drafts, setDrafts] = useState(() => {
@@ -207,7 +209,7 @@ function ModelingForm({ ticker, state, saved, onModel }: ModelProps & { state: R
       ...Object.fromEntries(scenarios.map(name => [name, serialize(drafts[name], horizon)])),
     }
     try {
-      const response = await fetch(apiUrl(companyPath(ticker, 'projections')), {
+      const response = await send(apiUrl(companyPath(ticker, 'projections')), {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
         signal: controller.signal,
       })
@@ -246,14 +248,6 @@ function ModelingForm({ ticker, state, saved, onModel }: ModelProps & { state: R
     }
   }
 
-  function exportModel() {
-    if (!result) return
-    const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url; link.download = ticker + '-financial-model.json'; link.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-
   const draft = drafts[active]
   const selected = result?.scenarios[active]
   const missing = state.missing.filter(gap => {
@@ -267,7 +261,7 @@ function ModelingForm({ ticker, state, saved, onModel }: ModelProps & { state: R
   }))
 
   return <>
-    <Panel title="Projection assumptions" className="statement-sheet" action={result && <button type="button" onClick={exportModel}>Export model JSON</button>}>
+    <Panel title="Projection assumptions" className="statement-sheet" action={result && <ExportButton name={ticker + '-financial-model.json'} data={result}>Export model JSON</ExportButton>}>
       <form ref={form} onSubmit={calculate} noValidate>
         <p className="model-readiness">Historical fiscal close {state.anchor_end} · {state.mode === 'automated' ? 'Automated inputs available' : 'Analyst inputs required'}</p>
         {missing.length > 0 && <div className="model-gaps">

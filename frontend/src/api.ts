@@ -1,5 +1,6 @@
-import { createContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { requestJson } from './api-requests'
+import { SourceChanged, SourceContext, useSourceFetch } from './source'
 
 export const DATE = 'Fiscal Period End'
 export type Cell = string | number | null | undefined
@@ -39,6 +40,12 @@ export type Result<T> = {
 }
 type Entry = { data: unknown; savedAt: number; expiresAt: number; notice?: string }
 const recent = new Map<string, Entry>()
+export function clearIssuer(ticker: string) {
+  for (const key of recent.keys()) {
+    if (key.startsWith(companyPath(ticker, '') + '/') || key.startsWith('/api/benchmark')) recent.delete(key)
+  }
+}
+
 const FRESH_MS = 20_000
 const RETAIN_MS = 86_400_000
 
@@ -72,7 +79,10 @@ function usable(entry: Entry, now: number) {
 export function useApi<T>(url: string | null, priority = 1): Result<T> {
   const [result, setResult] = useState<Result<T> & { url: string }>({ url: '', loading: true })
   const [attempt, setAttempt] = useState(0)
-  const key = url?.replace(/\?retry=\d+$/, '')
+  const source = useContext(SourceContext)
+  const revision = source && url?.startsWith(companyPath(source.ticker, '') + '/') ? source.revision : undefined
+  const peers = url?.startsWith('/api/benchmark') ? source : null
+  const key = url?.replace(/\?retry=\d+$/, '') + '#' + (revision ?? peers?.revision ?? '')
 
   useEffect(() => {
     if (!url || !key) return
@@ -107,9 +117,13 @@ export function useApi<T>(url: string | null, priority = 1): Result<T> {
       display(saved)
     } else {
       setResult({ url, loading: true })
-      request = requestJson(apiUrl(url), { hosted: Boolean(apiBase), priority })
+      request = requestJson(apiUrl(url), { hosted: Boolean(apiBase), priority, revision })
       void request.promise.then(data => {
         if (!current) return
+        if (peers && Array.isArray(data) && data.some(row => row.CIK === peers.cik && row['Source Revision'] !== peers.revision)) {
+          peers.changed()
+          return
+        }
         const entry = entryFor(data)
         recent.delete(key)
         recent.set(key, entry)
@@ -117,6 +131,10 @@ export function useApi<T>(url: string | null, priority = 1): Result<T> {
         display(entry)
       }, error => {
         if (!current) return
+        if (error instanceof SourceChanged && source) {
+          source.changed()
+          return
+        }
         const fallback = recent.get(key)
         const message = error instanceof Error ? error.message : 'Unable to load data.'
         if (fallback && usable(fallback, Date.now())) display(fallback, message)
@@ -130,7 +148,7 @@ export function useApi<T>(url: string | null, priority = 1): Result<T> {
       document.removeEventListener('visibilitychange', expire)
       request?.release()
     }
-  }, [url, key, priority, attempt])
+  }, [url, key, priority, attempt, revision, source, peers])
 
   if (!url || !key) return { loading: false }
   return result.url === url ? { ...result, retry: () => setAttempt(value => value + 1) } : { loading: true }
@@ -138,6 +156,7 @@ export function useApi<T>(url: string | null, priority = 1): Result<T> {
 
 // Private analyst inputs live only in the mounted view. Never add these bodies to the GET cache.
 export function useCalculation<T>(url: string, body: string | null): Result<T> {
+  const send = useSourceFetch()
   const [result, setResult] = useState<Result<T> & { url?: string; body?: string }>({ loading: false })
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -148,7 +167,7 @@ export function useCalculation<T>(url: string, body: string | null): Result<T> {
     const controller = new AbortController()
     const timer = window.setTimeout(() => controller.abort('timeout'), 80_000)
     setResult({ url, body, loading: true })
-    void fetch(apiUrl(url), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    void send(apiUrl(url), { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body, signal: controller.signal, cache: 'no-store' }).then(async response => {
       const data = await response.json()
       if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Check the supplied assumptions.')
@@ -159,7 +178,7 @@ export function useCalculation<T>(url: string, body: string | null): Result<T> {
         error: error instanceof Error ? error.message : 'The calculation failed.' })
     }).finally(() => window.clearTimeout(timer))
     return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [url, body, attempt])
+  }, [url, body, attempt, send])
   if (!body) return { loading: false }
   return result.url === url && result.body === body
     ? { ...result, retry: () => setAttempt(previous => previous + 1) } : { loading: true }

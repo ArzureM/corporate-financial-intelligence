@@ -252,14 +252,33 @@ def run_model(frame, company, request):
         raise ValueError("The selected historical anchor has changed. Reload financial inputs.")
     scenarios = {}
     if not state["blocked"]:
+        # All statistical cases in this request have one history, anchor, method and horizon.
+        estimates, reason = statistical_path(frame, request, state["defaults"])
         for name in SCENARIOS:
-            scenarios[name] = run_scenario(frame, request, getattr(request, name), state)
+            scenarios[name] = run_scenario(request, getattr(request, name), state, estimates, reason)
     return {**state, "ticker": company.ticker, "horizon": request.horizon, "formulas": FORMULAS,
             "methodology_version": "cfie-fcff-1", "units": {"amounts": "USD", "rates": "decimal fraction"},
             "scenarios": scenarios, "assumptions": request.model_dump()}
 
 
-def run_scenario(frame, request, scenario, state):
+def statistical_path(frame, request, defaults):
+    if not any(getattr(request, name).revenue_method == "statistical" for name in SCENARIOS):
+        return None, None
+    opening = request.opening_revenue.value if request.opening_revenue else (defaults["opening_revenue"] or {}).get("value")
+    if opening is None:
+        return None, None
+    try:
+        if float(frame["Revenue"].iloc[-1]) != opening:
+            return None, "The statistical forecast requires the same revenue anchor as the financial model."
+        estimates, _ = ForecastEngine(frame).forecast(horizon=request.horizon)
+        if int(estimates.iloc[0]["Fiscal Year"]) != int(request.anchor_end[:4]) + 1:
+            return None, "Statistical forecast periods do not align with the selected annual anchor."
+        return estimates, None
+    except (ValueError, TypeError) as error:
+        return None, str(error)
+
+
+def run_scenario(request, scenario, state, estimates, forecast_error):
     defaults = state["defaults"]
     opening = {
         name: evidence(manual.value, "analyst", manual.source) if manual else defaults[name]
@@ -282,18 +301,12 @@ def run_scenario(frame, request, scenario, state):
     forecast = None
     statistical = None
     if scenario.revenue_method == "statistical" and opening["opening_revenue"]:
-        try:
-            history_has_anchor = float(frame["Revenue"].iloc[-1]) == opening["opening_revenue"]["value"]
-            if not history_has_anchor:
-                raise ValueError("The statistical forecast requires the same revenue anchor as the financial model.")
-            estimates, _ = ForecastEngine(frame).forecast(horizon=request.horizon)
-            if int(estimates.iloc[0]["Fiscal Year"]) != int(request.anchor_end[:4]) + 1:
-                raise ValueError("Statistical forecast periods do not align with the selected annual anchor.")
+        if forecast_error:
+            missing.append(forecast_error)
+        else:
             forecast = estimates["Forecast Revenue"].tolist()
             statistical = {"kind": "statistical_forecast", "source": "CFIE ForecastEngine",
                            "model": str(estimates.iloc[0]["Model"]), "values": forecast}
-        except (ValueError, TypeError) as error:
-            missing.append(str(error))
     rows = [] if missing else project(int(request.anchor_end[:4]), opening["opening_revenue"]["value"],
                                      opening["opening_working_capital"]["value"],
                                      [{name: item["value"] for name, item in inputs.items()} for inputs in annual],

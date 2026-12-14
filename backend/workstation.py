@@ -417,11 +417,12 @@ def insights(ticker: str, guard: Guard) -> dict[str, str]:
 
 def forecast_payload(frame, horizon, model=None):
     engine = ForecastEngine(frame)
-    prediction, scores = engine.forecast(horizon=horizon, model=model)
+    details = engine.evaluation_details()
+    prediction, scores = engine.forecast(horizon=horizon, model=model, details=details)
     return {
         "forecasts": records(prediction), "backtesting": records(scores),
-        "holdout": records(engine.backtest("Holdout")),
-        "details": records(engine.evaluation_details()), "point_in_time": bool(engine.observations),
+        "holdout": records(engine.backtest("Holdout", details=details)),
+        "details": records(details), "point_in_time": bool(engine.observations),
     }
 
 

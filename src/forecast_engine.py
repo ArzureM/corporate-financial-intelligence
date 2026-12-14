@@ -134,8 +134,9 @@ class ForecastEngine:
         details["Absolute Error"] = (details["Predicted"] - details["Actual"]).abs()
         return details
 
-    def backtest(self, sample="Selection"):
-        details = self.evaluation_details()
+    def backtest(self, sample="Selection", *, details=None):
+        if details is None:
+            details = self.evaluation_details()
         records = []
         for model, rows in details.loc[details["Sample"].eq(sample)].groupby("Model"):
             errors = rows["Predicted"] - rows["Actual"]
@@ -149,8 +150,8 @@ class ForecastEngine:
             "Model", "MAPE (%)", "MAE", "RMSE", "Test Observations"
         ]).sort_values("MAPE (%)", kind="stable").reset_index(drop=True)
 
-    def forecast(self, horizon=3, model=None):
-        scores = self.backtest()
+    def forecast(self, horizon=3, model=None, *, details=None):
+        scores = self.backtest(details=details)
         best_model = model or ("Naive" if scores.empty else scores.iloc[0]["Model"])
         predictions = np.maximum(self.predict(self.revenue, best_model, horizon), 0)
         years = np.arange(

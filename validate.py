@@ -1,5 +1,5 @@
 
-from pathlib import Path
+from src.cli_output import output_path
 
 import pandas as pd
 
@@ -15,7 +15,6 @@ def coverage_summary(recent):
 
 
 def main():
-    Path("reports").mkdir(exist_ok=True)
 
     engine = BenchmarkEngine()
     results = engine.run_benchmark()
@@ -80,7 +79,7 @@ def main():
     summary = pd.DataFrame(summaries)
 
     summary.to_csv(
-        "reports/data_validation.csv",
+        output_path("reports/data_validation.csv"),
         index=False
     )
 

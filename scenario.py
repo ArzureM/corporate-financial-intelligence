@@ -1,5 +1,5 @@
 
-from pathlib import Path
+from src.cli_output import output_path
 
 import pandas as pd
 
@@ -9,7 +9,6 @@ from src.scenario_engine import ScenarioEngine
 
 def main():
 
-    Path("reports").mkdir(exist_ok=True)
 
     engine = BenchmarkEngine()
     results = engine.run_benchmark()
@@ -73,7 +72,7 @@ def main():
     )
 
     combined.to_csv(
-        "reports/scenario_analysis.csv",
+        output_path("reports/scenario_analysis.csv"),
         index=False
     )
 

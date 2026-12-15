@@ -1,5 +1,5 @@
 
-from pathlib import Path
+from src.cli_output import output_path
 
 import pandas as pd
 
@@ -9,7 +9,6 @@ from src.forecast_engine import ForecastEngine
 
 def main():
 
-    Path("reports").mkdir(exist_ok=True)
 
     engine = BenchmarkEngine()
     results = engine.run_benchmark()
@@ -64,7 +63,7 @@ def main():
         all_forecasts,
         ignore_index=True
     ).to_csv(
-        "reports/revenue_forecasts.csv",
+        output_path("reports/revenue_forecasts.csv"),
         index=False
     )
 
@@ -72,7 +71,7 @@ def main():
         all_scores,
         ignore_index=True
     ).to_csv(
-        "reports/model_backtesting.csv",
+        output_path("reports/model_backtesting.csv"),
         index=False
     )
 

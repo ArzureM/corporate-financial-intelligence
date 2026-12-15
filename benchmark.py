@@ -1,11 +1,10 @@
 
-from pathlib import Path
+from src.cli_output import output_path
 from src.benchmark_engine import BenchmarkEngine
 
 
 def main():
 
-    Path("reports").mkdir(exist_ok=True)
 
     engine = BenchmarkEngine()
 
@@ -21,7 +20,7 @@ def main():
         return
 
     comparison.to_csv(
-        "reports/company_benchmark.csv"
+        output_path("reports/company_benchmark.csv")
     )
 
     metrics = [

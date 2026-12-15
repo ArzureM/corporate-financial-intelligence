@@ -86,23 +86,27 @@ st.caption(
 )
 
 
+class EmptyFinancialData(Exception):
+    pass
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def load_data():
-    engine = BenchmarkEngine()
-    return engine.run_benchmark()
+    results = {ticker: frame for ticker, frame in BenchmarkEngine().run_benchmark().items() if not frame.empty}
+    if not results:
+        raise EmptyFinancialData
+    return results
 
-
-with st.spinner("Loading SEC financial data..."):
-    results = load_data()
-
-if not results:
-    st.error("Unable to retrieve financial data.")
-    st.stop()
-
-
-# Sidebar
 
 st.sidebar.title("Research Controls")
+st.sidebar.button("Refresh Financial Data", on_click=load_data.clear, key="refresh_data")
+try:
+    with st.spinner("Loading SEC financial data..."):
+        results = load_data()
+except EmptyFinancialData:
+    st.error("Unable to retrieve financial data. Use Refresh Financial Data to try again.")
+    st.stop()
+
 
 ticker = st.sidebar.selectbox(
     "Select Company",
@@ -116,9 +120,6 @@ periods = st.sidebar.slider(
     value=5
 )
 
-if st.sidebar.button("Refresh Financial Data"):
-    load_data.clear()
-    st.rerun()
 
 st.sidebar.divider()
 st.sidebar.caption("Source: SEC EDGAR Company Facts")
@@ -213,7 +214,7 @@ with tabs[0]:
 
         st.plotly_chart(
             fig,
-            use_container_width=True
+            width="stretch"
         )
 
     st.subheader("Financial Statements")
@@ -234,7 +235,7 @@ with tabs[0]:
     st.dataframe(
         (historical[financial_columns] / 1e9)
         .round(2),
-        use_container_width=True
+        width="stretch"
     )
 
     st.caption("Financial figures in USD billions.")
@@ -285,12 +286,12 @@ with tabs[1]:
 
     st.plotly_chart(
         fig,
-        use_container_width=True
+        width="stretch"
     )
 
     st.dataframe(
         historical[ratio_options].round(2),
-        use_container_width=True
+        width="stretch"
     )
 
 
@@ -347,12 +348,12 @@ with tabs[2]:
 
     st.plotly_chart(
         fig,
-        use_container_width=True
+        width="stretch"
     )
 
     st.dataframe(
         comparison,
-        use_container_width=True
+        width="stretch"
     )
 
     st.caption(
@@ -406,14 +407,14 @@ with tabs[3]:
 
         st.plotly_chart(
             fig,
-            use_container_width=True
+            width="stretch"
         )
 
         st.subheader("Model Backtesting")
 
         st.dataframe(
             scores.round(2),
-            use_container_width=True
+            width="stretch"
         )
 
         st.caption(
@@ -463,12 +464,12 @@ with tabs[4]:
 
         st.plotly_chart(
             fig,
-            use_container_width=True
+            width="stretch"
         )
 
         st.dataframe(
             scenarios,
-            use_container_width=True
+            width="stretch"
         )
 
         st.download_button(

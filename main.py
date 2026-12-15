@@ -1,6 +1,6 @@
 
 import json
-from pathlib import Path
+from src.cli_output import output_path
 
 from src.sec_client import SECClient
 from src.financial_processor import FinancialProcessor
@@ -15,11 +15,9 @@ def main():
 
     print("Company:", data["entityName"])
 
-    Path("data").mkdir(exist_ok=True)
-    Path("reports").mkdir(exist_ok=True)
 
     with open(
-        "data/apple_financials.json",
+        output_path("data/apple_financials.json"),
         "w",
         encoding="utf-8"
     ) as file:
@@ -37,8 +35,8 @@ def main():
     financials = financials.tail(5)
     ratios = ratios.reindex(financials.index)
 
-    financials.to_csv("data/apple_financials.csv")
-    ratios.to_csv("reports/apple_ratios.csv")
+    financials.to_csv(output_path("data/apple_financials.csv"))
+    ratios.to_csv(output_path("reports/apple_ratios.csv"))
 
     print("\nFinancial Summary (USD Billions):\n")
     print((financials / 1e9).round(2).to_string())

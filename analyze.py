@@ -1,5 +1,5 @@
 
-from pathlib import Path
+from src.cli_output import output_path
 
 from src.benchmark_engine import BenchmarkEngine
 from src.insights_engine import InsightsEngine
@@ -7,7 +7,6 @@ from src.insights_engine import InsightsEngine
 
 def main():
 
-    Path("reports").mkdir(exist_ok=True)
 
     engine = BenchmarkEngine()
     results = engine.run_benchmark()
@@ -55,7 +54,7 @@ def main():
         report.append("---")
         report.append("")
 
-    output = Path("reports/financial_insights.md")
+    output = output_path("reports/financial_insights.md")
 
     output.write_text(
         "\n".join(report),

@@ -44,3 +44,4 @@ playwright-report/
 
 /.cfi-cache/
 !/data/sec-tickers.json
+/generated/

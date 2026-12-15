@@ -26,3 +26,5 @@ The historical reference snapshots and backtests are retrospective where filing 
 | GOOGL | `e4b7685f57b8d6fc9be74c23dc891dfd81de5716d0551338914385fa11bf43a6` |
 | AMZN | `acddb7c0a6973a1fd08372de3b292298a34eae7f42a7eedc4bdebd3ac659c8fd` |
 | META | `6649685aea6c9c3982a7db53da1245cb465b649a8159c26306688e9a354cf23a` |
+
+Chevron FY2025 Note 19 reconciles $10,918 million of short-term obligations less $9,941 million reclassified to long-term debt to $977 million reported short-term debt. The current-debt guard remains necessary because the subtotal and closing balance have different scopes. The annual comparison stays at 194/308. A synthetic off-year rolling test independently checks FY plus new Q1 less prior Q1 and the latest closing balance and accession. [Chevron FY2025 Form 10-K](https://www.sec.gov/Archives/edgar/data/93410/000009341026000078/cvx-20251231.htm)

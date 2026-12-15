@@ -413,3 +413,20 @@ def test_costco_modeling_supports_evidenced_sixteen_week_fourth_quarter():
     assert final["start"] == "2026-05-11"
     assert final["cells"]["Operating Cash Flow"]["value"] == 35
     assert engine.modeling.rows("ttm", ["Operating Cash Flow"], 1)[0]["cells"]["Operating Cash Flow"]["value"] == 100
+
+def test_rolling_ttm_after_fiscal_year_end(filings):
+    facts = filings["facts"]["us-gaap"]
+    base = {"end": "2025-12-27", "filed": "2026-01-29", "form": "10-Q",
+            "fp": "Q1", "accn": "0000320193-26-000001"}
+    for tag, amount in (("Revenues", 15), ("NetCashProvidedByUsedInOperatingActivities", 6), ("Assets", 141)):
+        entry = {**base, "val": amount}
+        if tag != "Assets":
+            entry["start"] = "2025-09-28"
+        facts[tag]["units"]["USD"].append(entry)
+    latest = PeriodStatements(filings, "general").rows("ttm", METRICS, 20)[-1]
+    assert latest["end"] == "2025-12-27"
+    cells = latest["cells"]
+    assert cells["Revenue"]["value"] == 100 + 15 - 10
+    assert cells["Operating Cash Flow"]["value"] == 34 + 6 - 4
+    assert cells["Total Assets"]["value"] == 141
+    assert cells["Total Assets"]["accession"] == base["accn"]

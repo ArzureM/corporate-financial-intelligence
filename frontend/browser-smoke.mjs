@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
+import { capture } from './model-fixture.mjs'
 
 const browser = await chromium.launch({
   channel: process.env.CFI_BROWSER_CHANNEL || 'chrome',
@@ -159,6 +160,7 @@ try {
   assert(!(await page.locator('.practical-topbar').isVisible()))
   assert(!(await page.getByRole('navigation', { name: 'Research pages' }).isVisible()))
   assert(await page.getByRole('heading', { name: 'Annual research report' }).isVisible())
+  await capture(page, '09-report-print', 1440, 1000)
   await page.emulateMedia({ media: 'screen' })
   const [report] = await Promise.all([
     page.waitForEvent('download'), page.getByRole('link', { name: 'Download research summary CSV' }).click(),
@@ -172,11 +174,16 @@ try {
   await page.getByText(/2026-09-26 · Equation/).click()
   await page.getByRole('link', { name: 'Archived reconciliation' }).waitFor()
   await page.getByRole('link', { name: /Annual filing|0000320193/ }).first().waitFor()
+  await capture(page, '10b-filing-provenance', 390, 844,
+    page.getByRole('heading', { name: 'Fiscal periods and XBRL provenance' }))
+  if (review) await page.setViewportSize({ width: 1440, height: 1000 })
 
   const search = page.getByRole('textbox', { name: 'Find company by name or ticker' })
   await search.fill('Microsoft')
   await page.getByRole('button', { name: /MSFT.*Microsoft Corporation/ }).first().waitFor()
   await search.press('ArrowDown')
+  await capture(page, '01b-search-keyboard', 320, 740)
+  if (review) await page.setViewportSize({ width: 1440, height: 1000 })
   await page.keyboard.press('Enter')
   await page.getByRole('heading', { level: 1, name: 'Microsoft Corporation' }).waitFor()
   await nav('Revenue forecasting').click()
@@ -351,6 +358,7 @@ try {
       await page.screenshot({ path: path.join(review, width + '-valuation-grid.png'), animations: 'disabled' })
     }
     if (width === 1440) {
+      await capture(page, '08a-valuation-result', 1440, 1000, page.getByRole('heading', { name: 'Base valuation estimate' }))
       await page.getByLabel('WACC method').selectOption('components')
       for (const [key, value] of Object.entries({ risk_free: 4, premium: 5, beta: 1.2, debt_cost: 6, tax: 25,
         equity: 750, debt: 200, preferred: 50, preferred_cost: 7.5 })) await page.locator('#value-' + key).fill(String(value))
@@ -397,6 +405,9 @@ try {
     }
   }
   await selectWatchlist('AAPL')
+  const auditViews = { '1440-overview': '01a-overview-desktop', '820-statements': '02a-statements-tablet',
+    '390-ratios': '03-ratio-history', '820-forecast': '05-forecast-tablet', '390-scenarios': '06-scenarios',
+    '320-quality': '10a-quality-mobile' }
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 1280, height: 900 }, { width: 1024, height: 768 }, { width: 820, height: 1000 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
     await page.setViewportSize(viewport)
     for (const [view, heading] of Object.entries(views)) {
@@ -408,6 +419,8 @@ try {
       if (view === 'forecast') await page.getByRole('img', { name: /Actual, Projected by Year/ }).waitFor()
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), view + ' at ' + viewport.width)
       if (review) await page.screenshot({ path: path.join(review, viewport.width + '-' + view + '.png'), animations: 'disabled' })
+      const auditName = auditViews[viewport.width + '-' + view]
+      if (auditName) await capture(page, auditName, viewport.width, viewport.height)
       if (screenshots && (viewport.width === 1440 || viewport.width === 390)) {
         const filename = (view === 'quality' ? 'provenance' : view) + (viewport.width === 390 ? '-mobile' : '') + '.png'
         if (view === 'quality') await page.locator('.filing-panel summary').first().click()
@@ -420,6 +433,8 @@ try {
   await nav('Financial statements').click()
   await search.fill('no-company-matches-test-string')
   await text('No matching companies.')
+  await capture(page, '01c-search-empty')
+  if (review) await page.setViewportSize({ width: 1440, height: 1000 })
   await search.fill('nvda')
   await page.locator('#company-results button').filter({ hasText: /NVDA/ }).first().waitFor()
   await search.press('ArrowDown')

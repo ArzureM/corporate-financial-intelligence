@@ -25,6 +25,7 @@ type Evidence = { value: number | null; kind: string; source: string | null }
 type SensitivityCell = { wacc: number; terminal_input: number; enterprise_value: number | null; reason: string | null; base: boolean }
 type Result = {
   ticker: string; anchor_end: string; scenario: Case; mode: string; projection_mode: string;
+  source_revision: string | null; freshness: Record<string, string | null>; methodology_version: string; projection_version: string;
   missing: string[]; warnings: string[]; equity_missing: BridgeKey[]; per_share_reason: string | null;
   per_share_reason_code: string | null;
   equity_value: number | null; per_share: number | null; bridge: Record<BridgeKey, Evidence>;
@@ -40,7 +41,30 @@ const pct = (n: number | null) => n === null ? 'Unavailable' : number(n * 100, 3
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_', ' ')
 const labels = Object.entries(bridgeFields) as [BridgeKey, string][]
 
-function GridTable({ cells, method }: { cells: SensitivityCell[]; method: Method }) {
+function csvField(value: string | number | boolean | null) {
+  if (value === null) return ''
+  if (typeof value !== 'string') return String(value)
+  // Preserve text in spreadsheets without interpreting it as a formula.
+  const safe = /^[\s]*[=+@-]/.test(value) ? "'" + value : value
+  return '"' + safe.replaceAll('"', '""') + '"'
+}
+
+function sensitivityCsv(result: Result) {
+  const method = result.assumptions.terminal.method
+  const header = ['ticker', 'fiscal_close', 'scenario', 'valuation_mode', 'projection_mode', 'source_revision',
+    'valuation_methodology', 'projection_methodology', 'terminal_method', 'terminal_input_unit', 'wacc_decimal_fraction',
+    'terminal_input', 'enterprise_value_usd', 'base', 'unavailable_reason', 'assumptions_json', 'freshness_json', 'model_provenance_json']
+  const context = [result.ticker, result.anchor_end, result.scenario, result.mode, result.projection_mode, result.source_revision,
+    result.methodology_version, result.projection_version, method, method === 'growth' ? 'decimal fraction' : 'multiple (x)']
+  const evidence = [JSON.stringify(result.assumptions), JSON.stringify(result.freshness), JSON.stringify(result.model_provenance)]
+  const rows = result.sensitivity.map(cell => [...context, cell.wacc, cell.terminal_input, cell.enterprise_value, cell.base,
+    cell.reason, ...evidence])
+  return new Blob([[header, ...rows].map(row => row.map(csvField).join(',')).join('\r\n') + '\r\n'],
+    { type: 'text/csv;charset=utf-8' })
+}
+
+function GridTable({ result }: { result: Result }) {
+  const { sensitivity: cells, assumptions: { terminal: { method } } } = result
   const rates = [...new Set(cells.map(cell => cell.wacc))]
   const groups = rates.map(rate => cells.filter(cell => cell.wacc === rate))
   const rateDigits = axisDigits(rates.map(rate => rate * 100), 3)
@@ -48,7 +72,8 @@ function GridTable({ cells, method }: { cells: SensitivityCell[]; method: Method
   const columnDigits = axisDigits(groups[0].map(cell => cell.terminal_input * (growth ? 100 : 1)), growth ? 3 : 2)
   const amountDigits = distinctDigits(cells.flatMap(item => item.enterprise_value == null ? [] : [item.enterprise_value / 1e6]))
   const base = cells.find(cell => cell.base)?.enterprise_value
-  return <Panel title="Enterprise value sensitivity">
+  return <Panel title="Enterprise value sensitivity" action={<ExportButton name={`${result.ticker}-${result.scenario}-sensitivity.csv`}
+    data={sensitivityCsv(result)}>Export sensitivity CSV</ExportButton>}>
     <p>USD millions by WACC and {method === 'growth' ? 'terminal growth' : 'exit multiple'}. Each cell is a separate assumption set.</p>
     <ScrollTable label="Enterprise value sensitivity"><table className="sensitivity-table">
       <thead><tr><th scope="col">WACC</th>{groups[0].map(cell =>
@@ -104,7 +129,7 @@ function Results({ result, focusBridge }: { result: Result; focusBridge: (key: B
           <li key={key}><button className="model-jump" onClick={() => focusBridge(key)}>{bridgeFields[key]}</button></li>)}</ul>
       </div>}
     </Panel>}
-    {result.sensitivity.length > 0 && <GridTable cells={result.sensitivity} method={result.assumptions.terminal.method} />}
+    {result.sensitivity.length > 0 && <GridTable result={result} />}
     <Panel title="Assumptions and provenance">
       <p>WACC {pct(wacc.rate)} · {result.assumptions.wacc.source}</p>
       {wacc.weights && <p>CAPM equity cost {pct(wacc.cost_of_equity)} · After-tax debt cost {pct(wacc.after_tax_debt_cost)}<br />

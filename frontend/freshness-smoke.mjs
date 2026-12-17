@@ -38,7 +38,7 @@ try {
     if (retained) assert.match(await alert.innerText(), /cached|last successful/i)
     if (screenshots && ageMinutes > 0) {
       await page.mouse.move(1, 1)
-      await page.screenshot({ path: path.join(screenshots, retained ? '01e-recent-fallback.png' : '01e-expired.png') })
+      await page.screenshot({ path: path.join(screenshots, retained ? '01e-refresh-recent.png' : '01e-refresh-retained.png') })
     }
     await page.unroute(route)
     await page.getByRole('button', { name: 'Retry request', exact: true }).first().press('Enter')
@@ -46,6 +46,14 @@ try {
     await apple.waitFor()
     await page.close()
   }
+  const cold = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  await cold.route('**/api/company/AAPL/overview*', request =>
+    request.fulfill({ status: 503, json: { detail: 'Synthetic refresh failed.' } }))
+  await cold.goto(base)
+  await cold.getByRole('alert').first().waitFor()
+  assert(await cold.getByRole('button', { name: 'Retry request' }).first().isVisible())
+  if (screenshots) await cold.screenshot({ path: path.join(screenshots, '01f-refresh-cold.png') })
+  await cold.close()
   const page = await browser.newPage()
   page.setDefaultTimeout(12000)
   const now = Date.now()

@@ -2,6 +2,8 @@
 
 The evidence concerns local builds and controlled fixtures. A synthetic error established a reachable code path. It does not show whether anyone encountered that error on a hosted system. The release remains subject to owner approval and external verification.
 
+The December 17 continuation closed the seven-command output isolation replay, sensitivity CSV verification and the 24 screenshot comparisons. The [audit traceability matrix](AUDIT-TRACEABILITY.md) carries all 20 recommendations and their evidence. The [development record](DEVELOPMENT-STATUS.md) records the current offline candidate and the remaining release gates.
+
 ## Provenance and baseline
 
 The audit PDF and HTML contained the same 32 pages of review material. The evidence directory contained 24 PNGs. The canonical branch was `develop/v1.1` at `603fbb8` plus seven modified files and one untracked valuation view. The changes were parts of the same model handoff, UI, browser coverage and benchmark. They were inspected, saved separately and explicitly recorded as `80a8356` with the missing [Phase 2B note](PHASE-2B-VERIFICATION.md). No user work was reset or silently dropped. The initial isolated run passed 119 Python tests, the three frontend checks and Chrome smoke tests.

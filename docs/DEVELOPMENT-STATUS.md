@@ -43,3 +43,11 @@ The single-worker offline benchmark used three rounds, five concurrent callers a
 - Final offline timings passed all budgets. Worst p95 was 22.48 ms for overview, 13.48 ms for annual income, 61.65 ms for five peers, and 116.82 ms for valuation with a 121-cell grid. All 1,200 requests returned 200. Peak RSS was 128.55 MiB. See [raw rounds](PERFORMANCE-ROUNDS.csv).
 
 The [current roadmap](V1.1-ROADMAP.md) carries the implementation states and gaps forward. The local candidate uses analyst input where audited automatic capture or an approved market provider is absent. No remote push, merge, tag, deployment, purchase or production infrastructure change occurred.
+
+### Tracked-source release check
+
+An archive of commit `a0ffda2` passed all 219 Python tests using the installed pinned development environment, with one Starlette TestClient deprecation warning. The archive also passed the tracked financial-reference verification. The raw capture replay used the separate originals and reproduced the earlier counts. A fresh frontend install from the package lock cache passed ESLint, TypeScript and the production build.
+
+Unscoped Tailwind class discovery generated 61.72 kB of CSS from the archive, compared with 21.01 kB in the checkout. Class discovery now covers the frontend source directory and entry HTML explicitly. Both environments built a 20.99 kB stylesheet, and all nine production artifacts had identical SHA-256 digests. [Tailwind source configuration](https://tailwindcss.com/docs/detecting-classes-in-source-files)
+
+The rebuilt archive passed the full offline Chrome runner with the scoped stylesheet. It verified all 12 suites, including the ten-workspace sweep, keyboard and touch workflows, refresh and source revisions, and parity across the valuation, statement and research exports.

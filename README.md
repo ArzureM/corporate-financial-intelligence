@@ -95,3 +95,6 @@ Original CFIE code and documentation are available under the MIT license. The se
 Routine extraction and analysis commands write under `generated/data` and `generated/reports`. Set `CFI_OUTPUT_DIR` to choose another output root. The commands reject paths into a checkout's reference directories. `inspect_tags.py` writes to the terminal.
 
 For sourced offline quotes, capitalization, beta and comparable valuations, see [local market research](docs/MARKET-RESEARCH.md).
+For sourced DuPont, capital efficiency, debt ratios and annual financial health, see [annual research](docs/ANNUAL-RESEARCH.md).
+
+See the [v1.1 roadmap](docs/V1.1-ROADMAP.md) and [release verification procedure](docs/RELEASE-READINESS.md) for capability status and staging gates.

@@ -116,6 +116,8 @@ Use the workstation entry point. Keep one instance and one worker until process-
 5. Verify a permitted and a denied preflight, then calculate one synthetic custom scenario, an FCFF model, and a matching valuation. Check 422 without an echoed input, 413 size rejection, no-store, revision agreement and a controlled 409. Compare the downloaded CSV and JSON with displayed inputs and results.
 6. With separate staging approval, record the previous frontend and API artifact identifiers and environment configuration. Rehearse a paired rollback, then verify health, CORS, snapshots, search and both model handoffs. Keep rollout blocked if either artifact cannot be restored.
 
+The [v1.1 release procedure](docs/RELEASE-READINESS.md) adds browser evidence, export parity, benchmark and rollback acceptance details.
+
 The earlier local deployment check used two HTTPS origins and an offline API. The Chrome regression covered search, all research workspaces, and cross-origin CSV downloads. Focused checks exercised a cold-start HTML response, a connection failure, throttling, and recovery. The complete browser sweep used a larger test-only request budget. A separate burst against the default budget produced 429 and 503 responses while the health check still returned 200. No hosting service was contacted to run an actual deploy.
 
 ## Estimated cost and public-hosting limits

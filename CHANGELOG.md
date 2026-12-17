@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1 development
+
+- Added quarterly and TTM statements, operating projections, FCFF, WACC, DCF and sensitivity with filing evidence and source revisions.
+- Hardened issuer and security identity, statement reconciliation, refresh and recovery behavior, analyst-input validation and export consistency.
+- Added local sourced market, comparable valuation, DuPont, capital efficiency and financial health tools. Reports can include local analyst research and export a versioned JSON record.
+- Added annual statement analysis CSVs and screened comparisons for the selected peer cohort.
+- Expanded verification of the offline workstation, including the tracked audit and rollback procedure.
+
 ## 1.0.0 (2026-12-01)
 
 - Initial source release of the local Corporate Financial Intelligence Engine research workstation.

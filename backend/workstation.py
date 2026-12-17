@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
 from backend.company_directory import DEFAULTS, directory, seconds
-from backend.contracts import CSV_RESPONSE, Overview, Projection, Quality, Readiness
+from backend.contracts import CSV_RESPONSE, Forecast, ForecastModel, Overview, Projection, Quality, Readiness
 from backend.data import ROOT, freshness, freshness_columns, get_company, normalize, resolve
 from backend.derived_cache import AnnualResponseCache, RevisedFiles
 from backend.public_api import PublicAdmission, cors_origins, projection_body_limit
@@ -80,7 +80,6 @@ RATIOS = [metric for group in DEFINITIONS.values() for metric in group]
 METRICS = [metric for group in STATEMENTS.values() for metric in group]
 Years = Annotated[int, Query(ge=1, le=20)]
 Horizon = Annotated[int, Query(ge=1, le=5)]
-Model = Literal["Linear Regression", "CAGR", "Average Growth", "Naive"]
 Section = Literal["income", "balance", "cash"]
 
 
@@ -431,9 +430,9 @@ def forecast_payload(frame, horizon, model=None):
     }
 
 
-@app.get("/api/company/{ticker}/forecast")
-@app.get("/api/company/{ticker}/backtest")
-def forecast(ticker: str, guard: Guard, horizon: Horizon = 3, model: Model | None = None):
+@app.get("/api/company/{ticker}/forecast", response_model=Forecast)
+@app.get("/api/company/{ticker}/backtest", response_model=Forecast)
+def forecast(ticker: str, guard: Guard, horizon: Horizon = 3, model: ForecastModel | None = None):
     try:
         return forecast_payload(guard.load(ticker), horizon, model)
     except ValueError as error:

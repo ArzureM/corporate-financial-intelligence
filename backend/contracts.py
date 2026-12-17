@@ -185,4 +185,39 @@ class Projection(Readiness):
     assumptions: ProjectionRequest
 
 
+ForecastModel = Literal["Linear Regression", "CAGR", "Average Growth", "Naive"]
+
+
+class ForecastYear(Output):
+    model: ForecastModel = Field(alias="Model")
+    year: int = Field(alias="Fiscal Year")
+    revenue: Amount = Field(alias="Forecast Revenue")
+
+
+class ForecastScore(Output):
+    model: ForecastModel = Field(alias="Model")
+    mape: float | None = Field(alias="MAPE (%)")
+    mae: Amount = Field(alias="MAE")
+    rmse: Amount = Field(alias="RMSE")
+    count: int = Field(alias="Test Observations", ge=1)
+
+
+class ForecastFold(Output):
+    model: ForecastModel = Field(alias="Model")
+    year: int = Field(alias="Fiscal Year")
+    actual: Amount = Field(alias="Actual")
+    predicted: Amount = Field(alias="Predicted")
+    sample: Literal["Selection", "Holdout"] = Field(alias="Sample")
+    training_filed_through: str | None = Field(alias="Training Filed Through")
+    absolute_error: Amount = Field(alias="Absolute Error")
+
+
+class Forecast(Output):
+    forecasts: list[ForecastYear]
+    backtesting: list[ForecastScore]
+    holdout: list[ForecastScore]
+    details: list[ForecastFold]
+    point_in_time: bool
+
+
 CSV_RESPONSE = {200: {"content": {"text/csv": {"schema": {"type": "string"}}}}}

@@ -3,7 +3,7 @@ from pydantic import ValidationError
 import pytest
 
 from backend import api, workstation
-from backend.contracts import Overview, Projection, Quality, Readiness
+from backend.contracts import Forecast, Overview, Projection, Quality, Readiness
 from test_projection_api import request_body
 
 PREFIX = "/api/company/{ticker}/"
@@ -18,6 +18,7 @@ def test_openapi_declares_json_and_csv_media():
     for path, method, model in [
         ("overview", "get", Overview), ("validation", "get", Quality),
         ("projections", "get", Readiness), ("projections", "post", Projection),
+        ("forecast", "get", Forecast), ("backtest", "get", Forecast),
     ]:
         assert content(path, method)["application/json"]["schema"]["$ref"].endswith("/" + model.__name__)
     for path in ("reports/{kind}.csv", "reconciliation.csv"):
@@ -39,6 +40,11 @@ def test_wire_payloads_nullable_industry_and_status():
         for endpoint, contract in (("validation", Quality), ("projections", Readiness)):
             data = client.get(path + endpoint).json()
             assert contract.model_validate(data).model_dump(exclude_unset=True) == data
+        forecast = client.get(path + "forecast").json()
+        assert Forecast.model_validate(forecast).model_dump(by_alias=True) == forecast
+        assert client.get(path + "backtest").json() == forecast
+        with pytest.raises(ValidationError):
+            Forecast.model_validate({**forecast, "forecasts": [{**forecast["forecasts"][0], "Forecast Revenue": True}]})
         request = {**request_body(), "anchor_end": overview["Fiscal Period End"]}
         result = client.post(path + "projections", json=request).json()
         assert Projection.model_validate(result).model_dump(exclude_unset=True) == result

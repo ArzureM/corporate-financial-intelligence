@@ -93,3 +93,5 @@ On December 1, 2026, the local workstation fetched AMD (CIK 0000002488) directly
 Original CFIE code and documentation are available under the MIT license. The separate notices describe SEC data, screenshots, and third-party dependency terms. [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Changelog](CHANGELOG.md)
 
 Routine extraction and analysis commands write under `generated/data` and `generated/reports`. Set `CFI_OUTPUT_DIR` to choose another output root. The commands reject paths into a checkout's reference directories. `inspect_tags.py` writes to the terminal.
+
+For sourced offline quotes, capitalization, beta and comparable valuations, see [local market research](docs/MARKET-RESEARCH.md).

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { companyPath, submitModel, useApi } from './api'
+import { csvBlob } from './csv'
 import { axisDigits, currency, distinctDigits, exact } from './format'
 import { useSourceFetch } from './source'
 import { DataTable, ExportButton, number, Panel, RefreshNotice, ScrollTable, Status } from './components'
@@ -41,14 +42,6 @@ const pct = (n: number | null) => n === null ? 'Unavailable' : number(n * 100, 3
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_', ' ')
 const labels = Object.entries(bridgeFields) as [BridgeKey, string][]
 
-function csvField(value: string | number | boolean | null) {
-  if (value === null) return ''
-  if (typeof value !== 'string') return String(value)
-  // Preserve text in spreadsheets without interpreting it as a formula.
-  const safe = /^[\s]*[=+@-]/.test(value) ? "'" + value : value
-  return '"' + safe.replaceAll('"', '""') + '"'
-}
-
 function sensitivityCsv(result: Result) {
   const method = result.assumptions.terminal.method
   const header = ['ticker', 'fiscal_close', 'scenario', 'valuation_mode', 'projection_mode', 'source_revision',
@@ -59,8 +52,7 @@ function sensitivityCsv(result: Result) {
   const evidence = [JSON.stringify(result.assumptions), JSON.stringify(result.freshness), JSON.stringify(result.model_provenance)]
   const rows = result.sensitivity.map(cell => [...context, cell.wacc, cell.terminal_input, cell.enterprise_value, cell.base,
     cell.reason, ...evidence])
-  return new Blob([[header, ...rows].map(row => row.map(csvField).join(',')).join('\r\n') + '\r\n'],
-    { type: 'text/csv;charset=utf-8' })
+  return csvBlob(header, rows)
 }
 
 function GridTable({ result }: { result: Result }) {

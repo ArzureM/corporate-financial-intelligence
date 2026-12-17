@@ -2,6 +2,8 @@ from calendar import monthrange
 from datetime import date
 from decimal import Decimal
 import json
+import runpy
+import sys
 
 import pytest
 from pydantic import ValidationError
@@ -16,8 +18,10 @@ AS_OF = "2025-02-04"
 def evidence(ticker, cik, price):
     return {
         "ticker": ticker, "cik": cik,
-        "quote": {"date": AS_OF, "raw_close_usd": price, "source": "Synthetic unadjusted close"},
-        "shares": {"date": AS_OF, "available": AS_OF, "count": 10, "single_class_source": "Synthetic close share count"},
+        "quote": {"date": AS_OF, "close_time": AS_OF + "T16:00:00-05:00", "raw_close_usd": price,
+                  "source": "Synthetic unadjusted close"},
+        "shares": {"date": AS_OF, "available": AS_OF + "T20:00:00Z", "count": 10,
+                   "single_class_source": "Synthetic close share count"},
         "ttm": {"start": "2024-01-01", "end": "2024-12-31", "filed": "2025-02-03", "source": "Synthetic filing",
                 "revenue": 100, "ebit": 20, "depreciation_amortization": 5, "earnings_attributable_to_common": 10},
         "adjustments": {"date": AS_OF, "source": "Synthetic adjustments", "cash": 20, "nonoperating_assets": 0,
@@ -105,3 +109,19 @@ def test_market_contract_prohibits_boolean_numbers_and_adjusted_valuation_prices
     with pytest.raises(ValidationError) as failure:
         research(request_body)
     assert {error["type"] for error in failure.value.errors()} == {"int_type", "extra_forbidden"}
+
+
+def test_market_refuses_share_evidence_published_after_same_day_close(request_body):
+    request_body["peers"][0]["shares"]["available"] = AS_OF + "T21:01:00Z"
+    assert research(request_body)["implied"]["ev_revenue"]["sample"] == 2
+    request_body["peers"][0]["shares"]["available"] = AS_OF + "T21:00:00Z"
+    assert research(request_body)["implied"]["ev_revenue"]["sample"] == 3
+
+
+def test_local_market_research_command(request_body, tmp_path, monkeypatch, capsys):
+    source = tmp_path / "market.json"
+    source.write_text(json.dumps(request_body), encoding="utf8")
+    monkeypatch.setattr(sys, "argv", ["market_research", str(source)])
+    runpy.run_module("scripts.market_research", run_name="__main__")
+    report = json.loads(capsys.readouterr().out)
+    assert report == research(request_body)

@@ -5,23 +5,24 @@ from math import fsum, isfinite
 from statistics import quantiles
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 from backend.company_directory import Company
-from backend.projection import BoundedInput, SourceText, share_eligibility
+from backend.projection import BoundedInput, REVIEWED, SourceText, share_eligibility
 from backend.valuation import Amount
 from src.valuation_engine import BRIDGE_SIGNS, equity_bridge
 
 
 class Quote(BoundedInput):
     date: date
+    close_time: AwareDatetime
     raw_close_usd: Amount = Field(ge=0.000001)
     source: SourceText
 
 
 class CommonShares(BoundedInput):
     date: date
-    available: date
+    available: AwareDatetime
     count: int = Field(strict=True, ge=1, le=10**15)
     single_class_source: SourceText
 
@@ -104,15 +105,17 @@ def monthly_beta(inputs: BetaInputs, as_of: date):
                     if close_month - 61 <= month < close_month and stock[month].date == market[month].date)
     dates = []
     returns = []
+    latest_return = None
     for previous, current in zip(months, months[1:]):
         if current == previous + 1:
+            latest_return = current
             dates.append(stock[current].date.isoformat())
             returns.append((stock[current].adjusted_close / stock[previous].adjusted_close - 1,
                             market[current].adjusted_close / market[previous].adjusted_close - 1))
     result = {"value": None, "pairs": len(returns), "return_end_dates": dates, "reason": None}
     if len(returns) < 24:
         result["reason"] = "At least 24 matched monthly returns are required."
-    elif close_month - months[-1] > 2:
+    elif close_month - latest_return > 2:
         result["reason"] = "The latest matched month-end is too old."
     else:
         stock_mean, market_mean = [fsum(values) / len(returns) for values in zip(*returns, strict=True)]
@@ -127,17 +130,19 @@ def monthly_beta(inputs: BetaInputs, as_of: date):
 def issuer_metrics(observations: Observations, as_of: date, directory: dict[str, Company]):
     notes = {}
     company = directory.get(observations.ticker)
-    if company is None or company.cik != observations.cik:
+    if company is None or company.cik != observations.cik or company.cik.lstrip("0") not in REVIEWED:
+        reason = "The listing and issuer do not match the supplied directory."
+        if company is not None and company.cik == observations.cik:
+            reason = "The issuer has no reviewed general-corporate basis."
         return {"market_equity_usd": None, "enterprise_value_usd": None, "metrics": dict.fromkeys(MULTIPLES),
-                "multiples": dict.fromkeys(MULTIPLES), "adjustments": {},
-                "reasons": {"issuer": "The listing and issuer do not match the supplied directory."}}
+                "multiples": dict.fromkeys(MULTIPLES), "adjustments": {}, "reasons": {"issuer": reason}}
 
     quote, shares, ttm, adjustments = observations.quote, observations.shares, observations.ttm, observations.adjustments
     market_equity = None
     if not share_eligibility(company)["eligible"]:
         notes["market_equity"] = "The listing lacks a reviewed single common class."
-    elif (quote is None or shares is None or quote.date != as_of or shares.date != as_of
-          or shares.available != as_of):
+    elif (quote is None or shares is None or quote.date != as_of or quote.close_time.date() != as_of
+          or shares.date != as_of or shares.available > quote.close_time):
         notes["market_equity"] = "Same-session raw close and compatible share count available by that close are required."
     else:
         market_equity = quote.raw_close_usd * shares.count
@@ -195,8 +200,8 @@ def compare_market_inputs(request: MarketResearch, directory: dict[str, Company]
         else:
             bands = dict(zip(("lower_quartile", "median", "upper_quartile"), quantiles(values, method="inclusive"), strict=True))
             result["multiples"] = bands
-            if denominator is None or denominator <= 0:
-                result["reason"] = "The subject requires a positive comparable trailing denominator."
+            if denominator is None or denominator < .01:
+                result["reason"] = "The subject requires a comparable trailing denominator of at least one US cent."
             else:
                 amounts = {key: value * denominator for key, value in bands.items()}
                 if not all(map(isfinite, amounts.values())):

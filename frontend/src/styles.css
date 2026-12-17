@@ -267,6 +267,8 @@ tbody tr:hover, tbody tr:focus-within { background: #eaf2fb; }
 .report-body h3 { font-size: 15px; font-weight: 650; margin-bottom: 3px; }
 .report-body .report-lead { column-span: all; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .report-body .report-actions { margin-top: 7px; }
+.report-body input[type="file"] { display: block; max-width: 100%; }
+.report-body label:has(input[type="file"]) { min-width: 0; }
 .report-body a:not(.button) { text-decoration: underline; }
 
 @media (max-width: 1050px) {

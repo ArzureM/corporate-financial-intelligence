@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { csvBlob } from './csv'
 import { currency } from './format'
 import type { FormEvent } from 'react'
 import { companyPath, DATE, reportPath, useApi, useCalculation, useCompanySearch } from './api'
 import type { Company, Forecast, Quality, Ratios, Row } from './api'
-import { CoverageBasis, DataTable, DownloadLink, money, number, Panel, percent, RefreshNotice, Status, valueFor } from './components'
+import { CoverageBasis, DataTable, DownloadLink, ExportButton, money, number, Panel, percent, RefreshNotice, Status, valueFor } from './components'
 import Chart from './chart-view'
+import { SourceContext } from './source'
 
 const headline = ['Revenue', 'Net Income', 'Operating Income', 'Free Cash Flow']
 const statements = {
@@ -120,6 +122,7 @@ function PeriodSource({ cell }: { cell: PeriodCell }) {
 }
 
 export function Statements({ ticker }: { ticker: string }) {
+  const source = useContext(SourceContext)
   const [section, setSection] = useState<keyof typeof statements>('income')
   const [years, setYears] = useState(5)
   const [period, setPeriod] = useState<'annual' | 'quarter' | 'ttm'>('annual')
@@ -144,7 +147,19 @@ export function Statements({ ticker }: { ticker: string }) {
     if (commonSize) return typeof value === 'number' && typeof base === 'number' && base > 0 ? 100 * value / base : null
     return value
   }
-  return <Panel className="statement-sheet" title={sectionLabels[section]} action={(annual ? rows.length : periods.length) > 0 && <DownloadLink href={annual ? reportPath(ticker, section, years) : periodPath + '&format=csv'} />}>
+  const method = growth ? 'annual-yoy' : 'annual-common-size'
+  const analysis = annual && (growth || commonSize) && rows.length && source ? csvBlob(
+    ['ticker', 'cik', 'source_revision', 'fiscal_close', 'section', 'analysis', 'metric', 'basis', 'value_percent'],
+    shown.flatMap(metric => rows.map(row => {
+      const value = metricValue(row, metric)
+      return [ticker, source.cik, source.revision, String(row[DATE]), section, method, metric,
+        growth ? 'Prior consecutive fiscal year' : denominator, typeof value === 'number' ? value : null]
+    }))) : null
+  return <Panel className="statement-sheet" title={sectionLabels[section]} action={(annual ? rows.length : periods.length) > 0 &&
+    <div className="controls">
+      <DownloadLink href={annual ? reportPath(ticker, section, years) : periodPath + '&format=csv'} />
+      {analysis && <ExportButton name={`${ticker}-${section}-${method}.csv`} data={analysis}>Export analysis CSV</ExportButton>}
+    </div>}>
     <RefreshNotice result={annual ? result : periodic} label="Statements" />
     <div className="controls">
       {Object.entries(sectionLabels).map(([key, label]) => <button key={key} aria-pressed={key === section}
@@ -166,7 +181,7 @@ export function Statements({ ticker }: { ticker: string }) {
       {annual && <a href="#quality">Filing provenance</a>}
     </div>
     {(annual ? result.data : periodic.data) && <p className="note">{(annual ? rows.length : periods.length)
-      ? 'CSV includes unscaled USD amounts' + (modeling ? ' or shares' : '') + (annual ? ' and YoY percentages. Common size is display-only.' : ' with source evidence.')
+      ? 'Statement CSV includes unscaled USD amounts' + (modeling ? ' or shares' : '') + (annual ? ' and YoY percentages.' : ' with source evidence.')
       : 'CSV unavailable because the selected period has no records.'}</p>}
     {!annual ? periods.length ? <>
       <p>{periodic.data?.source}{period === 'ttm' && section === 'balance' ? ' · Balances at each quarter end' : ''}</p>
@@ -192,7 +207,7 @@ export function Statements({ ticker }: { ticker: string }) {
           : (value: Row[string]) => currency(value, 'B') }))]} />
       <div className="controls"><label>Historical trend <select value={trend} onChange={event => setTrend(event.target.value)}><option value="">Select a line item</option>{shown.map(metric => <option key={metric}>{metric}</option>)}</select></label></div>
       {trend && shown.includes(trend) && <Chart data={toYears([...rows].reverse().map(row => ({ ...row, [trend]: metricValue(row, trend) })))} keys={[trend]} x="Year" unit={growth || commonSize ? '%' : millions ? 'USD M' : 'USD B'} />}
-      <details><summary>Statement methodology</summary><p>YoY growth requires consecutive annual periods and a positive prior value. Common-size values use revenue or total assets for the same fiscal period. The source currency is USD. CSV exports retain source amounts.</p></details>
+      <details><summary>Statement methodology</summary><p>YoY growth requires consecutive annual periods and a positive prior value. Common-size values use revenue or total assets for the same fiscal period. The source currency is USD. The analysis CSV exports percentages with the selected fiscal dates and source revision.</p></details>
     </> : <Status {...result} />}
   </Panel>
 }
@@ -201,6 +216,15 @@ function PeerComparison({ companies, selected, metric, dollars, comparePeriods =
   const [descending, setDescending] = useState(true)
   const [period, setPeriod] = useState('')
   const [indexed, setIndexed] = useState(false)
+  const [screens, setScreens] = useState<Record<string, { min: string; max: string }>>({})
+  const screen = screens[metric] ?? { min: '', max: '' }
+  const screening = screen.min !== '' || screen.max !== ''
+  const lower = screen.min === '' ? -Infinity : Number(screen.min)
+  const upper = screen.max === '' ? Infinity : Number(screen.max)
+  const invalidScreen = lower > upper
+  const screenUnit = dollars ? 'USD billions' : metric.includes('(%)') ? '%' : '×'
+  const setScreenBound = (bound: keyof typeof screen, value: string) =>
+    setScreens(previous => ({ ...previous, [metric]: { ...screen, [bound]: value } }))
   const result = useApi<Row[]>(selected.length ? '/api/benchmark?years=10&tickers=' + selected.join(',') : null)
   const latest = new Map<string, Row>()
   const annual = new Map<string, Row>()
@@ -215,31 +239,48 @@ function PeerComparison({ companies, selected, metric, dollars, comparePeriods =
     annual.set(year, point)
   }
   const years = [...annual.values()].sort((a, b) => String(a.Year).localeCompare(String(b.Year)))
-  const baseIndex = years.findIndex(row => selected.every(key => typeof row[key] === 'number' && Number(row[key]) > 0))
-  const indexedRows = baseIndex < 0 ? [] : years.slice(baseIndex).map(row => ({
-    Year: row.Year, ...Object.fromEntries(selected.map(key => [key, typeof row[key] === 'number' ? Number(row[key]) / Number(years[baseIndex][key]) * 100 : null])),
-  }))
   const sorted = selected.map(ticker => latest.get(ticker) ?? { Ticker: ticker }).sort((a, b) => {
     const x = a[metric], y = b[metric]
     if (typeof x !== 'number') return typeof y === 'number' ? 1 : 0
     if (typeof y !== 'number') return -1
     return descending ? y - x : x - y
   })
+  const screened = screening ? sorted.filter(row => {
+    const raw = row[metric]
+    if (typeof raw !== 'number') return false
+    const value = dollars ? raw / 1e9 : raw
+    return value >= lower && value <= upper
+  }) : sorted
+  const chartKeys = screening ? screened.map(row => String(row.Ticker)) : selected
+  const baseIndex = years.findIndex(row => chartKeys.every(key => typeof row[key] === 'number' && Number(row[key]) > 0))
+  const indexedRows = baseIndex < 0 ? [] : years.slice(baseIndex).map(row => ({
+    Year: row.Year, ...Object.fromEntries(chartKeys.map(key => [key, typeof row[key] === 'number' ? Number(row[key]) / Number(years[baseIndex][key]) * 100 : null])),
+  }))
   return <Panel title="Peer comparison" className="peer-ledger" action={<button onClick={() => setDescending(!descending)} aria-label={'Value · sorted ' + (descending ? 'descending' : 'ascending') + '. Reverse order'}>Value {descending ? '↓' : '↑'}</button>}>
     <RefreshNotice result={result} label="Peer comparison" />
     {!selected.length ? <Status empty="Select at least one peer." /> : result.data ? <>
       {comparePeriods && <div className="controls">
         <label>Fiscal comparison <select value={period} onChange={event => setPeriod(event.target.value)}><option value="">Latest reported</option>{[...years].reverse().map(row => <option key={row.Year} value={String(row.Year)}>{row.Year}</option>)}</select></label>
         {dollars && <label><input type="checkbox" checked={indexed} onChange={event => setIndexed(event.target.checked)} /> Rebase to 100</label>}
-        {dollars && indexed && baseIndex >= 0 && <span className="muted">Base year {years[baseIndex].Year}</span>}
+        {dollars && indexed && chartKeys.length > 0 && baseIndex >= 0 && <span className="muted">Base year {years[baseIndex].Year}</span>}
       </div>}
-      <DataTable rows={sorted} columns={[
+      {comparePeriods && <details><summary>Screen selected issuers</summary>
+        <div className="controls">
+          <label>Minimum ({screenUnit}) <input type="number" step="any" value={screen.min} onChange={e => setScreenBound('min', e.target.value)} /></label>
+          <label>Maximum ({screenUnit}) <input type="number" step="any" value={screen.max} onChange={e => setScreenBound('max', e.target.value)} /></label>
+          {screening && <button type="button" onClick={() => setScreens(previous => ({ ...previous, [metric]: { min: '', max: '' } }))}>Clear screen</button>}
+        </div>
+        {invalidScreen ? <p role="alert">Minimum must be at most the maximum.</p>
+          : screening && <p role="status">{screened.length} of {selected.length} selected issuers match. Missing values are excluded.</p>}
+      </details>}
+      {!invalidScreen && screened.length > 0 && <DataTable rows={screened} columns={[
         { key: 'Ticker', label: 'Company', render: value => String(value) + ' · ' + (companies.find(c => c.ticker === value)?.name ?? '') },
         dateColumn, { key: metric, render: value => valueFor(value, metric, dollars) }, { key: 'Source', render: (value, row) => row.Availability ?? value },
-      ]} />
-      {dollars && indexed && baseIndex < 0 ? <Status empty="No shared fiscal closing year has a positive value for every selected company." />
-        : <Chart data={dollars && indexed ? indexedRows : years} keys={selected}
-          x="Year" unit={dollars && indexed ? 'index' : dollars ? 'USD B' : metric.includes('(%)') ? '%' : '×'} />}
+      ]} />}
+      {!invalidScreen && (screened.length === 0 ? <Status empty="No selected issuers match this screen." />
+        : dollars && indexed && baseIndex < 0 ? <Status empty="No shared fiscal closing year has a positive value for the issuers shown." />
+        : <Chart data={dollars && indexed ? indexedRows : years} keys={chartKeys}
+          x="Year" unit={dollars && indexed ? 'index' : dollars ? 'USD B' : metric.includes('(%)') ? '%' : '×'} />)}
       <p className="note">Trend points are grouped by fiscal closing year. The table shows actual closing dates. User-selected issuers may operate in different industries and use different revenue definitions. Incompatible measures are N/A.</p>
     </> : <Status {...result} />}
   </Panel>
